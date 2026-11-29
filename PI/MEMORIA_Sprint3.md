@@ -111,3 +111,31 @@ BUILD SUCCESSFUL
 ```
 
 <img width="457" height="310" alt="image" src="https://github.com/user-attachments/assets/3862d379-b59f-40eb-89e6-5eedc3faad46" />
+
+## T-3.7. Empaquetado modular (JAR) y documentación técnica
+
+- **Responsable:** Guillermo Eugui Sánchez
+
+Con las pruebas unitarias ya bien ejecutadas y el componente funcionando dentro de `VistaHistorial`, en esta última tarea hemos empaquetado `PayClearUI` como librería independiente y hemos generado su Javadoc.
+
+### 1. Documentación de la API pública (Javadoc)
+Hemos generado el Javadoc de `PayClearUI` desde NetBeans y compila limpio (`0 errors`, `BUILD SUCCESSFUL`). Como el índice inicial salía vacío, añadimos un `package-info.java` en cada paquete para que quede bien explicado desde la portada:
+- `com.payclear.ui.components`: toda la documentación de `ExpenseCardPanel` (constructores, propiedades, estados y métodos públicos).
+- `com.payclear.ui.events`: la interfaz `ExpenseCardListener` con los eventos que dispara la tarjeta hacia el controlador.
+
+![Documentación Javadoc de PayClearUI](img/Javadoc_PayClearUI.png)
+
+### 2. Compilación y comprobación de `PayClearUI.jar`
+El componente se ha compilado en `PayClearUI/dist/PayClearUI.jar` y se ha copiado a `PayClear/lib/PayClearUI.jar` usando ruta relativa para que el proyecto principal no dé problemas al clonarlo en otro equipo.
+
+Para asegurarnos de que el `.jar` lleva solo lo que toca y no mete basura de los tests, hemos revisado su contenido con `jar tf dist\PayClearUI.jar`:
+- El manifiesto (`META-INF/MANIFEST.MF`).
+- Las clases compiladas de la API (`ExpenseCardPanel.class` y `ExpenseCardListener.class`).
+- Las clases internas (`ExpenseCardPanel$1.class` a `$4.class` y `ExpenseCardPanel$IconoCategoria.class`), donde van dibujados los iconos por código sin depender de imágenes externas ni arrastrar nada de JUnit.
+
+![Verificación del contenido de PayClearUI.jar](img/JAR_PayClearUI.png)
+
+### 3. Release v1.0.0
+Para no llenar el repositorio de archivos HTML generados, hemos subido tanto el `PayClearUI.jar` como el Javadoc a una release en GitHub:
+
+- **GitHub Release (`v1.0.0`):** [https://github.com/jesuscabeza25-lab/PayClear-PI/releases/tag/v1.0.0](https://github.com/jesuscabeza25-lab/PayClear-PI/releases/tag/v1.0.0)
