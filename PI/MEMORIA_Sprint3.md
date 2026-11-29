@@ -170,6 +170,71 @@ He hecho una ventana de prueba, ExpenseCardTestHarness, que está en Test Packag
 - Acosta Lugo, W. (2026). Arquitectura y creación de componentes visuales reutilizables bajo el estándar JavaBeans [Artículo]. Desarrollo de Interfaces, Campus Cámara Comercio Sevilla.
 - Oracle. Properties. The Java Tutorials (JavaBeans). https://docs.oracle.com/javase/tutorial/javabeans/writing/properties.html
 - Oracle. Performing Custom Painting. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/painting/
+
+## T-3.3 Sistema de eventos y listeners
+ 
+En esta tarea he hecho que la ExpenseCardPanel responda al ratón, al teclado y a sus botones, y que avise hacia fuera con su propio listener. Así lo pide el SOW: la tarjeta solo recoge lo que hace el usuario y avisa, y lo de guardar, borrar o editar lo hace el controlador.
+ 
+### Eventos de ratón, teclado y foco
+ 
+Todo está en el método prepararEventosDelUsuario(), que se llama desde el constructor:
+ 
+- Ratón (MouseAdapter eventosRaton): al entrar se activa el hover y al salir se quita. Mientras mantienes pulsado el botón izquierdo, la tarjeta se oscurece un poco y al soltar vuelve a su color. Un clic izquierdo en la tarjeta avisa de que se ha seleccionado. Los tres botones tienen el mismo MouseAdapter, para que el hover no se quite al pasar de la tarjeta a un botón. Para saber si el ratón ha salido de verdad uso getMousePosition, que devuelve null cuando ya no está encima.
+- Teclado (KeyAdapter): la tarjeta es focusable, así que se llega a ella con Tab, y con Intro o Espacio se selecciona.
+- Foco (FocusAdapter): cuando la tarjeta tiene el foco, el borde se pinta más grueso y con el color de acento, para que se vea dónde está el teclado.
+- Botones: los tres comparten un ActionListener (pulsacionBotones) que mira con un if cuál se ha pulsado y lanza su aviso.
+### Listener propio: ExpenseCardListener
+ 
+Es la interfaz de eventos que definió Jesús en la T-3.1 y que creé en la T-3.2, en com.payclear.ui.events. Tiene un método por cada cosa que puede hacer el usuario:
+ 
+- onCardSelected(expenseId): clic en la tarjeta o Intro/Espacio.
+- onSettleToggled(expenseId, newSettledState): botón Saldar o Deshacer, con el estado que pide el usuario.
+- onEditRequested(expenseId): botón Editar.
+- onDeleteRequested(expenseId): botón Eliminar.
+Usé una interfaz propia en vez de un ActionListener para que quien escucha sepa directamente qué ha pasado y con qué gasto.
+ 
+En la tarjeta he rellenado los dos métodos que se quedaron vacíos en la T-3.2. addExpenseCardListener añade el escuchador a la lista escuchadoresTarjeta, salvo que llegue null o ya estuviera, y removeExpenseCardListener lo quita. Para avisar hay cuatro métodos (avisarTarjetaSeleccionada, avisarCambioDeSaldado, avisarPeticionEditar y avisarPeticionEliminar) que recorren la lista y llaman al método que toca de cada escuchador.
+ 
+### Desacoplado de la lógica de negocio
+ 
+La tarjeta no cambia sus datos por su cuenta, solo avisa. Al pulsar Saldar no se marca como saldada: manda onSettleToggled con true, el controlador guarda el cambio y luego llama a setSettled(true). Así, si algo falla al guardar, la tarjeta no enseña algo que no es verdad. Con el clic pasa lo mismo: el controlador recibe onCardSelected y decide cuál queda seleccionada. Editar y Eliminar solo avisan, y la tarjeta no sabe nada de JSON ni de formularios.
+ 
+Lo único que cambia la propia tarjeta es lo visual: el hover, el oscurecido al pulsar y el borde del foco.
+ 
+### Deshabilitada no avisa (CA-06)
+ 
+Si la tarjeta está deshabilitada, el hover no se activa y los cuatro métodos de aviso terminan sin avisar a nadie, así que no llega ningún evento.
+ 
+### Prueba
+ 
+He cambiado la ventana de prueba ExpenseCardTestHarness (en Test Packages, fuera del .jar) para que haga de controlador. Escucha las cinco tarjetas, escribe abajo cada evento que le llega y hace lo mismo que haría el controlador de verdad: deja seleccionada solo la tarjeta que pulsas, salda o deshace la que toca y quita la tarjeta al pulsar Eliminar.
+ 
+Lo he probado con el ratón y con el teclado:
+ 
+- Clic en una tarjeta: sale onCardSelected y solo esa queda seleccionada.
+- Saldar: sale onSettleToggled(..., true), la tarjeta pasa a SALDADO y el botón cambia a Deshacer, que manda false.
+- Editar y Eliminar: salen sus eventos, y con Eliminar la tarjeta desaparece.
+- Tab hasta una tarjeta e Intro o Espacio: sale onCardSelected.
+- La tarjeta deshabilitada no manda nada.
+![ExpenseCardPanel funcionando en la ventana de prueba](/PI/img/T-3.3_prueba_eventos.png)
+ 
+### Cosas que he decidido yo
+ 
+- La tarjeta avisa y el controlador decide. Ni Saldar ni el clic cambian los datos de la tarjeta directamente.
+- Intro y Espacio seleccionan la tarjeta. No he puesto ninguna tecla para borrar, para que nadie elimine un gasto sin querer.
+- He cambiado el Javadoc de onSettleToggled en ExpenseCardListener: newSettledState es el estado que pide el usuario y la tarjeta no cambia hasta que el controlador lo confirma.
+### Lo que falta
+ 
+- Crear la rama feature/T3.3-event-listener desde develop, subir el código y abrir el Pull Request para que lo revise un compañero.
+- Las pruebas automáticas de los eventos con JUnit van en la T-3.5.
+- Meter la tarjeta en la aplicación y conectar el listener con el controlador de verdad es la T-3.6.
+### Fuentes
+ 
+- Statement of Work del Sprint 3 de Proyecto Intermodular, Anexo II: descripción de la tarea T-3.3.
+- Oracle. How to Write a Mouse Listener. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html
+- Oracle. How to Write a Key Listener. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/keylistener.html
+- Oracle. How to Write an Action Listener. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/actionlistener.html
+ 
  
 ## T-3.4. Configuración de adaptadores y enlace con la capa de persistencia
 
@@ -234,6 +299,7 @@ Guardado OK en UI Thread (debe ser true): true
 Cargando en hilo: SwingWorker-pool-1-thread-2 | Es UI Thread (debe ser false): false
 Cargado OK en UI Thread (debe ser true): true
 ```
+
 ---
 
 ## T-3.5. Pruebas unitarias de `ExpenseCardPanel`
