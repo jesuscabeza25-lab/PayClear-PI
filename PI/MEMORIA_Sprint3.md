@@ -74,3 +74,40 @@ Guardando en hilo: SwingWorker-pool-1-thread-1 | Es UI Thread (debe ser false): 
 Guardado OK en UI Thread (debe ser true): true
 Cargando en hilo: SwingWorker-pool-1-thread-2 | Es UI Thread (debe ser false): false
 Cargado OK en UI Thread (debe ser true): true
+```
+---
+
+## T-3.5. Pruebas unitarias de `ExpenseCardPanel`
+
+- **Responsable:** Guillermo Eugui Sánchez 
+- **Riesgo prevenido:** `R-03`
+
+Para comprobar que `ExpenseCardPanel` no falla antes de meterlo en las pantallas principales, hemos montado 6 pruebas automáticas con **JUnit 5** en `PayClearUI/test/com/payclear/ui/components/ExpenseCardPanelTest.java`.
+
+### Configuración (JUnit 5 + modo *headless*)
+
+- **Librería en local:** metimos `junit-platform-console-standalone-1.14.4.jar` en `PayClearUI/lib/` con ruta relativa para que funcione al clonar el repo sin tocar nada.
+- **Modo *headless*:** configuramos `PayClearUI/build.xml` para lanzar `ConsoleLauncher` con `-Djava.awt.headless=true`. Así pasan todos los tests sin abrir ventanas y queda listo para CI.
+- **Hilo gráfico (EDT):** los clics simulados van dentro de `SwingUtilities.invokeAndWait` porque Swing no es *thread-safe*.
+
+### Qué se ha probado
+
+| # | Test | Tipo | Qué comprueba |
+| :-: | :--- | :--- | :--- |
+| 1 | `testValoresPorDefecto` | Unitaria | El constructor vacío carga bien los textos, `0.0`, `settled/selected` a `false` y foco activo. |
+| 2 | `testValidacionLimitesYValoresNulos` | Robustez | Nulos, textos vacíos, importes negativos, `NaN`, infinito y categorías raras no rompen nada. |
+| 3 | `testPropiedadesLigadasDisparanPropertyChange` | Eventos | Cambiar importe o `settled` lanza el `PropertyChangeEvent` con valor antiguo y nuevo. |
+| 4 | `testClicTarjetaDisparaOnCardSelectedEnEDT` | UI (Ratón) | Un clic simulado en el EDT avisa a `onCardSelected`. |
+| 5 | `testBotonesInternosDisparanEventosEnEDT` | UI (Botones) | Pulsar por código (`doClick`) Saldar, Editar y Eliminar dispara sus 3 callbacks. |
+| 6 | `testTarjetaDeshabilitadaBloqueaBotones` | Robustez / UI | Con `setEnabled(false)` los botones se bloquean y no salta ningún evento. 
+
+### Resultado
+
+Al pulsas **Test** en NetBeans pasan **6 de 6** en `682 ms`, sin abrir interfaz y generando el XML en `build/test/results/TEST-junit-jupiter.xml`:
+
+```text
+ExpenseCardPanelTest ✔ (6 tests successful, 0 failed - 682 ms)
+BUILD SUCCESSFUL
+```
+
+<img width="457" height="310" alt="image" src="https://github.com/user-attachments/assets/3862d379-b59f-40eb-89e6-5eedc3faad46" />
