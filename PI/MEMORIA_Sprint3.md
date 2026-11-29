@@ -117,6 +117,60 @@ El componente se dará por válido cuando pase estas comprobaciones (que servir�
 ## 6. Validación del Hito
 
 - **Aprobado por:** Jesús Cabeza (Product Owner & Diseñador UI/UX).
+  
+## T-3.2 Clase base y propiedades del componente
+ 
+En esta tarea he programado la ExpenseCardPanel, la tarjeta que sale por cada gasto del grupo, a partir de lo que dejó Jesús en la T-3.1. Está en un proyecto aparte, PayClearUI (Java Class Library, Java 17), para poder sacarla luego en su propio .jar.
+ 
+### Clase base que hereda de los controles de Swing
+ 
+La clase está en com.payclear.ui.components y hereda de JPanel, así que la cadena queda Object > Component > Container > JComponent > JPanel > ExpenseCardPanel. Implementa Serializable y tiene un constructor vacío, que es lo que necesita un JavaBean para poder usarse en Matisse. También tiene el constructor completo que pedía la especificación, con el id, el título, el importe, el pagador, la fecha y si está saldado.
+ 
+La tarjeta se limita a pintar y a avisar. No conoce la clase Expense ni toca los JSON: los datos le llegan por los setters, y de eso se encargará el controlador cuando la metamos en la app.
+ 
+### Propiedades privadas con valores por defecto
+ 
+Tiene 9 propiedades privadas, y cada una empieza con un valor que no rompe nada:
+ 
+- expenseId: ""
+- title: "Nuevo gasto"
+- amount: 0.0
+- payerName: "Sin asignar"
+- dateText: "--/--/----"
+- category: "GENERAL"
+- settled: false
+- selected: false
+- accentColor: verde (56, 178, 139)
+Si a un setter le llega un dato que no vale, la tarjeta no falla. Un importe negativo se queda en 0,00 € (CA-03), un título vacío pasa a "Nuevo gasto", una categoría que no sea GENERAL, COMIDA, TRANSPORTE, CASA u OCIO pasa a GENERAL, y si el color de acento llega nulo se mantiene el que tenía.
+ 
+### Getters y setters que repintan
+ 
+Cada propiedad tiene su get (o su is, si es boolean) y su set. Todos los set siguen los mismos pasos: comprueban el dato, guardan el valor de antes, ponen el nuevo, avisan del cambio con un PropertyChangeSupport (CA-02) y llaman a actualizarVista(), que cambia los textos y los colores y hace repaint(). El único que no repinta es setExpenseId, porque el id no se ve en la tarjeta.
+ 
+Así salen los estados de la especificación: pendiente, saldado, seleccionado y deshabilitado. El hover ya está preparado en la clase, aunque no se activa con el ratón hasta la T-3.3. También he sobrescrito setEnabled, porque al deshabilitar un JPanel los botones de dentro seguían funcionando. Ahora se ponen grises y no hacen nada (CA-06).
+ 
+### Cosas que he decidido yo
+ 
+Estos puntos no estaban claros en la especificación y no quería quedarme parado, así que los he decidido yo. Jesús los puede cambiar cuando revise el Pull Request:
+ 
+- Un importe negativo, que no sea un número o que sea infinito se guarda como 0,00, sin lanzar ningún error.
+- No hay iconos SVG. El icono de la categoría lo dibuja la propia tarjeta (un círculo con las dos primeras letras) y los botones llevan texto, para no depender de archivos ni de librerías.
+- Si coinciden varios estados, el orden es deshabilitado, seleccionado, hover, saldado y normal. La etiqueta de PENDIENTE o SALDADO sale siempre.
+- El botón pone Saldar o Deshacer según cómo esté el gasto.
+### Prueba
+ 
+He hecho una ventana de prueba, ExpenseCardTestHarness, que está en Test Packages y no va en el .jar. Tiene cinco tarjetas: una con los valores por defecto, una pendiente, una saldada, una seleccionada y una deshabilitada con importe negativo, que sale como 0,00 €.
+ 
+### Lo que falta
+ 
+- Crear la rama feature/T3.2-custom-button desde develop, subir ahí el código y abrir el Pull Request para que lo revise un compañero.
+- addExpenseCardListener y removeExpenseCardListener se quedan vacíos en esta tarea, porque los eventos van en la T-3.3.
+### Fuentes
+ 
+- Acosta Lugo, W. (2026). Arquitectura y creación de componentes visuales reutilizables bajo el estándar JavaBeans [Artículo]. Desarrollo de Interfaces, Campus Cámara Comercio Sevilla.
+- Oracle. Properties. The Java Tutorials (JavaBeans). https://docs.oracle.com/javase/tutorial/javabeans/writing/properties.html
+- Oracle. Performing Custom Painting. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/painting/
+ 
 ## T-3.4. Configuración de adaptadores y enlace con la capa de persistencia
 
 - **Responsable:** Guillermo Eugui Sánchez (Backend & Data Integration Lead)
