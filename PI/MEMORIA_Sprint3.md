@@ -215,7 +215,7 @@ ExpenseCardPanelTest ✔ (6 tests successful, 0 failed - 682 ms)
 BUILD SUCCESSFUL
 ```
 
-<img width="457" height="310" alt="image" src="https://github.com/user-attachments/assets/3862d379-b59f-40eb-89e6-5eedc3faad46" />
+![Resultados JUnit](img/Test_PayClearUI.png)
 
 ## T-3.7. Empaquetado modular (JAR) y documentación técnica
 
