@@ -337,6 +337,54 @@ BUILD SUCCESSFUL
 
 ![Resultados JUnit](img/Test_PayClearUI.png)
 
+## T-3.6 Integración del componente en la aplicación principal
+ 
+En esta tarea he metido la ExpenseCardPanel en la vista de historial de PayClear (VistaHistorial). Antes esa vista tenía tres filas de gastos hechas a mano en el diseñador, y ahora cada gasto es una tarjeta ExpenseCardPanel conectada a un controlador.
+ 
+### Librería
+ 
+Generé PayClearUI.jar con Clean and Build en el proyecto PayClearUI y lo copié a PayClear/lib. Luego lo añadí en Properties → Libraries con ruta relativa (lib/PayClearUI.jar), igual que FlatLaf y PayClearComponentes, para que funcione en todos los ordenadores al hacer pull.
+ 
+### Instanciación del control en la vista
+ 
+- En el constructor de VistaHistorial, después de initComponents(), se crea el controlador y se cargan los gastos.
+- El método mostrarGastos(List&lt;Expense&gt;) vacía pnlMovimientos y crea una ExpenseCardPanel por cada gasto con sus datos: id, concepto, importe, quién pagó, fecha, categoría y si está saldado.
+- Cada tarjeta lleva un ancho máximo para que en el BoxLayout ocupe toda la fila sin crecer de alto.
+- Los datos de prueba son los mismos de la maqueta del historial (cena en restaurante, compra del piso y taxi), para que la vista siga cuadrando.
+### Flujo de datos y eventos
+ 
+He creado la clase ControladorHistorial en el paquete com.payclear.controlador. Guarda la lista de gastos (modelo Expense) e implementa ExpenseCardListener, así que se apunta a todas las tarjetas con addExpenseCardListener.
+ 
+El flujo siempre es el mismo: la tarjeta avisa, el controlador cambia el modelo y luego le dice a la vista qué tiene que enseñar.
+ 
+- onCardSelected: deja seleccionada solo la tarjeta pulsada.
+- onSettleToggled: pasa el gasto a saldado o a pendiente, la tarjeta cambia y se actualiza el texto de pagos pendientes de arriba.
+- onEditRequested: pide el concepto nuevo con un JOptionPane. Si cancelas o lo dejas vacío, no cambia nada.
+- onDeleteRequested: pide confirmación y, si dices que sí, quita el gasto de la lista, vuelve a pintar las tarjetas y actualiza el número de movimientos.
+Los diálogos están en la vista (pedirNuevoConcepto y confirmarEliminar), para que el controlador no tenga que crear ventanas.
+ 
+### Conflictos de maquetación y del .form (R-05)
+ 
+- No he tocado VistaHistorial.form ni el código generado de initComponents(). Las tarjetas se crean por código, fuera de los bloques que regenera NetBeans. Así, si otro compañero cambia la vista en el diseñador, no habrá conflicto en el .form al hacer merge, que es el fichero que más problemas da porque es un XML muy largo.
+- Me encontré un problema de maquetación: en el .form, el panel pnlCard tiene un alto fijo pensado para las tres filas de la maqueta, y con las tarjetas la última salía cortada. Lo arreglé quitando ese alto fijo desde el código (pnlCard.setPreferredSize(null)) para que el panel crezca con las tarjetas.
+- El main de VistaHistorial usaba Nimbus y lo cambié a FlatLightLaf, que es el tema del resto de la aplicación.
+### Prueba
+ 
+Lo he probado abriendo VistaHistorial: salen las tres tarjetas y, al saldar, seleccionar, editar y eliminar, se actualizan la tarjeta y los textos de arriba.
+ 
+![VistaHistorial con las tarjetas ExpenseCardPanel funcionando](/PI/img/T-3.6_historial_tarjetas.png)
+ 
+### Lo que falta
+ 
+- Los gastos todavía no se guardan en disco. La persistencia de la T-3.4 trabaja con Grupo y Gasto, así que para guardar las tarjetas habría que meter los Expense en el Grupo o pasar de Expense a Gasto.
+- Las filas de la maqueta siguen en el .form aunque no se vean, porque se quitan al arrancar. Se pueden borrar en el diseñador cuando nadie más esté tocando esa vista.
+### Fuentes
+ 
+- Statement of Work del Sprint 3 de Proyecto Intermodular, Anexo II: descripción de la tarea T-3.6 y riesgo R-05.
+- Oracle. How to Use BoxLayout. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/layout/box.html
+- Oracle. How to Make Dialogs. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/components/dialog.html
+ 
+
 ## T-3.7. Empaquetado modular (JAR) y documentación técnica
 
 - **Responsable:** Guillermo Eugui Sánchez
