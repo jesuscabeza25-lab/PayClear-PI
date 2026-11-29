@@ -12,3 +12,65 @@ COEVALUACIÓN SPRINT 3:
 | JoseLuís Segura | % |
 
 ---
+## T-3.4. Configuración de adaptadores y enlace con la capa de persistencia
+
+- **Responsable:** Guillermo Eugui Sánchez (Backend & Data Integration Lead)
+- **Riesgo prevenido:** `R-02` (Bloqueo del hilo de interfaz por operaciones de acceso a datos)
+
+Para que las vistas de PayClear no trabajen con datos fijos ni mezclen la lógica de guardado con el código de Swing, en esta tarea hemos montado las capas de modelo, adaptadores y persistencia local, asegurando que ninguna lectura o escritura en disco se ejecute sobre el hilo gráfico (UI Thread).
+
+---
+
+### 1. Modelos de dominio (`com.payclear.modelo`)
+
+Se han creado las clases base que representan los datos reales de la aplicación, todas implementando `Serializable` para poder guardarlas directamente en local:
+
+- **`Participante`:** almacena `id`, `nombre` y `saldo`.
+- **`Gasto`:** guarda `concepto`, `pagador`, `importe` y `fecha` (`LocalDate`).
+- **`Grupo`:** agrupa el nombre del grupo junto con su lista de `Participante` y su lista de `Gasto`.
+
+De esta forma, tanto las tarjetas como las tablas consumen objetos tipados en lugar de textos sueltos.
+
+---
+
+### 2. Adaptadores y enlace de datos (`com.payclear.adaptador`)
+
+Para conectar nuestros modelos con los componentes visuales sin acoplar la interfaz a la estructura interna de los datos, se han implementado dos adaptadores:
+
+- **`TarjetaSaldoAdapter`:** hace de puente entre el modelo `Participante` y el componente propio `TarjetaSaldoParticipante` (importado desde `PayClearComponentes.jar`).
+  - `crearTarjeta(participante, alSeleccionar)` instancia la tarjeta, vuelca nombre y saldo, y conecta su `ActionListener` a un `Consumer<Participante>`.
+  - `actualizarTarjeta(tarjeta, participante)` refresca el nombre y el saldo actual cuando cambian los datos.
+  - `crearListaTarjetas(participantes, alSeleccionar)` genera de golpe todas las tarjetas de un grupo.
+- **`GastoTableModel`:** extiende `AbstractTableModel` para enlazar una `List<Gasto>` directamente con cualquier `JTable`. Define las columnas (`Concepto`, `Pagador`, `Importe`, `Fecha`), formatea el importe a dos decimales con `€` y actualiza la tabla mediante `setGastos(...)` llamando a `fireTableDataChanged()`.
+
+---
+
+### 3. Persistencia local desacoplada (`com.payclear.persistencia`)
+
+Para no atar la aplicación a un único sistema de almacenamiento, se ha separado el contrato de la implementación:
+
+- **`RepositorioPayClear`:** interfaz con los métodos `cargarGrupos()` y `guardarGrupos(List<Grupo>)`.
+- **`RepositorioLocal`:** implementación que serializa y deserializa la lista de grupos usando `ObjectOutputStream` y `ObjectInputStream` en `~/.payclear/datos.dat` (o en la ruta que se le pase por constructor para pruebas). Ambos métodos están marcados como `synchronized` para evitar lecturas o escrituras simultáneas sobre el mismo archivo.
+
+---
+
+### 4. Ejecución asíncrona y mitigación del riesgo R-02 (`com.payclear.servicio`)
+
+En el SOW identificamos el riesgo **R-02** porque acceder a disco desde el *Event Dispatch Thread* (EDT) congela la ventana de Swing. Para evitarlo se han creado dos clases:
+
+- **`EjecutorAsincrono`:** encapsula un `SwingWorker<T, Void>` genérico. Recibe una tarea (`Callable<T>`) que corre en segundo plano dentro de `doInBackground()`, y dos callbacks (`alCompletarEnUI` y `alFallarEnUI`) que se ejecutan en `done()`, ya de vuelta en el hilo de interfaz.
+- **`GestorPersistenciaAsync`:** envuelve cualquier `RepositorioPayClear` y expone `cargarGruposAsync(...)` y `guardarGruposAsync(...)` apoyándose en `EjecutorAsincrono`. Así las vistas nunca llaman directamente al repositorio ni bloquean el renderizado.
+
+---
+
+### 5. Verificación (`PruebaT34`)
+
+Para comprobar que el flujo completo funciona antes de llevarlo a las pantallas principales, se ha creado la clase `com.payclear.servicio.PruebaT34`. Esta prueba guarda un grupo de ejemplo en un archivo temporal, lo vuelve a cargar de forma asíncrona y pinta tanto las tarjetas (con `TarjetaSaldoAdapter`) como la tabla de gastos (con `GastoTableModel`).
+
+En cada paso se comprueba con `SwingUtilities.isEventDispatchThread()` en qué hilo se está ejecutando el código:
+
+```text
+Guardando en hilo: SwingWorker-pool-1-thread-1 | Es UI Thread (debe ser false): false
+Guardado OK en UI Thread (debe ser true): true
+Cargando en hilo: SwingWorker-pool-1-thread-2 | Es UI Thread (debe ser false): false
+Cargado OK en UI Thread (debe ser true): true
