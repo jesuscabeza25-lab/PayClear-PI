@@ -1,262 +1,446 @@
-# PayClear - Documentación Técnica - SPRINT 3
- 
-* **Módulo:** Desarrollo de Interfaces (DII)
-* **Equipo:** Jesús, José Luis, Guillermo
-* **Sprint:** 3 – Modularidad y componentes propios (RA 3)
-* **Fecha de entrega Sprint 3:** 27/11/2026 (ampliada desde el 20/11/2026)
-### Coevaluación
- 
+# Memoria del Proyecto Intermodular: PayClear
+
+* Asignatura: Proyecto Intermodular
+* Curso: 2º Desarrollo de Aplicaciones Multiplataforma (DAM)
+COEVALUACIÓN SPRINT 3:
+
+
+
 | Integrante | Nota (%) |
 | :--- | :--- |
-| Guillermo Eugui | 95% |
-| Jesús Cabeza | 85% |
-| JoseLuís Segura | 90% |
+| Guillermo Eugui | % |
+| Jesús Cabeza | % | 
+| JoseLuís Segura | % |
+
+---
+# Especificación del componente `ExpenseCardPanel` (Tarea T-3.1)
  
-### Índice
- 
-* [3.1. Arquitectura del componente TarjetaSaldoParticipante](#31-arquitectura-del-componente-tarjetasaldoparticipante)
-* [3.2. Modelo de eventos y respuestas interactivas](#32-modelo-de-eventos-y-respuestas-interactivas)
-* [3.3. Pruebas unitarias del componente](#33-pruebas-unitarias-del-componente)
-* [3.4. Javadoc y empaquetado del .jar](#34-javadoc-y-empaquetado-del-jar)
-* [3.5. Integración en VistaPrincipal](#35-integración-en-vistaprincipal)
-* [Fuentes](#fuentes)
-### Reparto del sprint
- 
-| Apartado | Responsable |
-| :--- | :--- |
-| 3.1. Arquitectura del componente | José Luis Segura |
-| 3.2. Eventos e interacción | Jesús Cabeza |
-| 3.3. Pruebas unitarias | Guillermo Eugui |
-| 3.4. Javadoc y .jar | Guillermo Eugui |
-| 3.5. Integración en PayClear | Los tres |
+Este documento recoge el diseño visual, las propiedades y el contrato de eventos de `ExpenseCardPanel` para que tanto Frontend (`T-3.2` y `T-3.3`) como Backend (`T-3.4`) puedan trabajar sobre una misma base sin pisarse código.
  
 ---
  
-## 3.1. Arquitectura del componente TarjetaSaldoParticipante
+## 1. Qué hace el componente y de qué clase hereda
  
-**Responsable:** José Luis Segura Fernández
- 
-En este apartado contamos cómo hemos construido nuestro componente propio, la **TarjetaSaldoParticipante**: qué es, con qué herramientas lo hemos hecho, qué propiedades y métodos tiene y por qué lo hemos diseñado así.
- 
-### 3.1.1. Qué es la tarjeta y por qué un componente propio
- 
-La tarjeta representa a una persona del grupo. Muestra su nombre y su saldo, y se pinta sola del color que le toca: verde si le deben dinero, rojo si debe y gris si está en paz. Además del color lleva un signo (+, - o ✓) y un texto ("Le deben", "Debe" o "Saldado"), para que se entienda aunque no se distingan bien los colores.
- 
-La idea es que la pantalla principal de PayClear tenga una tarjeta por participante. Si cada una se montara a mano con paneles y etiquetas sueltas, habría que repetir el mismo código varias veces. Al hacerla como componente, se programa una vez y se usa tantas veces como haga falta, igual que un botón.
- 
-### 3.1.2. Herramientas de diseño y prueba
- 
-| Herramienta | Para qué la usamos |
-| :--- | :--- |
-| NetBeans con su diseñador Matisse | Programar el componente y, al final, arrastrarlo a las pantallas como cualquier otro control |
-| Java 17 LTS y Java Swing | Lenguaje y librería gráfica del proyecto |
-| FlatLaf 3.7.2 | Aspecto moderno de la app; la tarjeta usa la fuente que pone FlatLaf |
-| JUnit 5 | Pruebas unitarias del componente (apartado 3.3) |
-| Javadoc con DocLint | Documentar el código y comprobar que los comentarios están bien escritos |
-| Git y GitHub Projects | Guardar las versiones del código y organizar las tareas del sprint |
- 
-### 3.1.3. Dónde está el componente
- 
-El componente tiene su propio proyecto, **PayClearComponentes**, separado de la app. Es una librería de clases de Java (Java Class Library con Ant), en Java 17 y con codificación UTF-8. Al compilarla sale un archivo .jar que PayClear añade como una librería más en la integración (3.5), igual que hace con FlatLaf. Así el componente no depende de la app y se puede probar y reutilizar por separado.
- 
-### 3.1.4. Cómo cumple las normas de un JavaBean
- 
-Para que Matisse pueda usar la tarjeta, la clase sigue las normas de un JavaBean que explica el profesor:
- 
-| Norma | Cómo lo cumple la tarjeta |
-| :--- | :--- |
-| Clase pública que hereda de un componente visual | public class TarjetaSaldoParticipante extends JPanel |
-| Se puede guardar (serializar) | implements Serializable |
-| Constructor sin argumentos | Crea la tarjeta con nombre "Participante", saldo 0 y tamaño de 220 x 90 |
-| Getters y setters con la convención getX / setX | Para el nombre, el saldo y los tres colores |
-| Propiedades que avisan cuando cambian | El nombre y el saldo avisan con PropertyChangeSupport |
- 
-### 3.1.5. Propiedades y métodos
- 
-| Propiedad o método | Qué hace | Valor por defecto |
-| :--- | :--- | :--- |
-| nombreParticipante | Nombre que se ve arriba. Si llega vacío, se queda el anterior | "Participante" |
-| saldoActual | Saldo en euros: positivo si le deben, negativo si debe | 0 |
-| colorAcreedor | Color de fondo cuando le deben dinero | #11734F |
-| colorDeudor | Color de fondo cuando debe dinero | #B53C3C |
-| colorSaldado | Color de fondo cuando está en paz | #59665E |
-| getEstado() | Dice si es ACREEDOR, DEUDOR o SALDADO según el saldo | SALDADO |
-| getColorEstado() | Devuelve el color que toca según el estado | gris |
-| addActionListener() / removeActionListener() | Apuntarse para enterarse de los clics. Se dejaron vacíos en la 3.1 y los rellenó la 3.2 | |
- 
-Cuando cambia el nombre o el saldo, la tarjeta avisa a quien la esté escuchando con el valor anterior y el nuevo, usando los nombres PROP_NOMBRE y PROP_SALDO. Así el controlador de la app o las pruebas de la 3.3 pueden enterarse del cambio sin tener que preguntar todo el rato.
- 
-| Estado | Cuándo | Color | Texto |
-| :--- | :--- | :--- | :--- |
-| ACREEDOR | Le deben más de medio céntimo | Verde | "+ Le deben 25,50 €" |
-| DEUDOR | Debe más de medio céntimo | Rojo | "- Debe 10,00 €" |
-| SALDADO | Entre -0,005 y 0,005 | Gris | "✓ Saldado" |
- 
-### 3.1.6. Decisiones de diseño
- 
-* **Heredar de JPanel:** JPanel ya trae el fondo y la forma de colocar etiquetas dentro. Con JComponent habría que programarlo a mano.
-* **Pintar con dos etiquetas (JLabel):** el nombre arriba y el importe abajo. Es más sencillo que dibujar a mano con paintComponent, respeta la fuente de FlatLaf y el lector de pantalla NVDA puede leer el texto.
-* **El estado no se guarda, se calcula:** sale del saldo cada vez que se pide, así nunca puede quedarse desfasado.
-* **Medio céntimo de margen:** los decimales con double no son exactos y al repartir 10 € entre 3 siempre queda un resto mínimo. Todo lo que esté por debajo de medio céntimo cuenta como cero, porque en pantalla saldría 0,00 €.
-* **Datos que no valen:** si llega un nombre vacío o un color nulo, la tarjeta lo ignora y se queda con el valor que tenía. Lo que escribe el usuario ya lo valida el formulario.
-* **Primero el esqueleto, luego el relleno:** subimos pronto la clase con todos sus métodos públicos declarados, aunque algunos estuvieran vacíos, para que Jesús (eventos) y Guillermo (pruebas) pudieran empezar sin esperar. Desde entonces no hemos cambiado nombres, parámetros ni tipos de retorno.
-### 3.1.7. Pruebas realizadas
- 
-Antes de las pruebas automáticas de la 3.3, comprobamos a mano que la tarjeta funciona. Para ello abrimos tres tarjetas en una ventana de prueba con FlatLaf (esa ventana no forma parte del proyecto).
- 
-Al abrirla se ven los tres estados: Sofía en verde con 25,50 €, Carlos en rojo con -10 € y Lucía en gris con 0,001 €, que cuenta como saldado porque es menos de medio céntimo.
- 
-![Las tres tarjetas en sus tres estados](https://raw.githubusercontent.com/jesuscabeza25-lab/PayClear-DI/main/img/Sprint3_3.1_tarjetas.png)
- 
-Al bajar 30 € el saldo de Sofía, su tarjeta pasa a roja ("- Debe 4,50 €") y llega el aviso de cambio con el valor anterior y el nuevo.
- 
-![Aviso al cambiar el saldo](https://raw.githubusercontent.com/jesuscabeza25-lab/PayClear-DI/main/img/Sprint3_3.1_aviso_cambio.png)
- 
-Al intentar dejar a Carlos sin nombre, la tarjeta lo ignora y sigue llamándose Carlos.
- 
-![Nombre vacío ignorado](https://raw.githubusercontent.com/jesuscabeza25-lab/PayClear-DI/main/img/Sprint3_3.1_nombre_vacio.png)
- 
+- **Clase y paquete:** `com.payclear.ui.components.ExpenseCardPanel`
+- **Herencia:** Extiende directamente de `javax.swing.JPanel` e implementa `java.io.Serializable` (jerarquía estándar de Java Swing: `Object -> Component -> Container -> JComponent -> JPanel -> ExpenseCardPanel`).
+- **Objetivo en PayClear:** Es la tarjeta visual reutilizable donde se muestra cada gasto compartido dentro de un grupo (concepto, importe, quién pagó, fecha, categoría y si está saldado o pendiente). Solo se encarga de pintar los datos y avisar cuando el usuario pulsa algún botón; **nunca lee ni escribe archivos de persistencia local (`datos.dat`) directamente**.
 ---
  
-## 3.2. Modelo de eventos y respuestas interactivas
+## 2. Diseño visual, estados y guía de estilos
  
-**Responsable:** Jesús Cabeza Carballar
- 
-Se ha completado la capa de interacción de `TarjetaSaldoParticipante` manteniendo intacto el contrato de métodos públicos definido en la tarea 3.1 (`addActionListener` y `removeActionListener`).
- 
-### 3.2.1. Qué se ha implementado
- 
-* **Eventos de ratón (`MouseListener`):** detección de entrada y salida del cursor (hover), pulsación con botón izquierdo y disparo de evento al hacer clic.
-* **Soporte de teclado y foco (`FocusListener` y `KeyListener`):** la tarjeta recibe foco mediante la tecla `Tab` (`setFocusable(true)`) y se activa pulsando `Enter` o `Espacio`.
-* **Feedback visual:** cambio de tono en el fondo al pasar el ratón o pulsar, borde sutil en hover y recuadro blanco visible de `2px` cuando la tarjeta tiene el foco del teclado, conservando el margen interior constante para evitar desplazamientos del texto.
-* **Notificación a contenedores externos:** implementación de `addActionListener()`, `removeActionListener()` y `dispararActionEvent()`, enviando un `ActionEvent` con el nombre del participante.
-* **Accesibilidad (NVDA):** configuración dinámica de `AccessibleName` y `AccessibleDescription` al actualizar el estado de la tarjeta.
-### 3.2.2. Pruebas visuales realizadas
- 
-**Interacción con ratón (efecto hover y clic):**
- 
-<img width="482" height="281" alt="Interacción con ratón: hover y clic" src="https://github.com/user-attachments/assets/6feb3a68-77e4-442a-8235-0f1cbb0747cb" />
-**Navegación por teclado (foco visible con Tab y activación con Enter/Espacio):**
- 
-<img width="481" height="281" alt="Navegación por teclado con foco visible" src="https://github.com/user-attachments/assets/16c21a3d-feb6-4a87-98fa-12b87bb138e2" />
----
- 
-## 3.3. Pruebas unitarias del componente
- 
-**Responsable:** Guillermo Eugui Sánchez
- 
-Antes de integrar `TarjetaSaldoParticipante` en las vistas principales de PayClear, se han creado 6 pruebas automatizadas en `PayClearComponentes/test/TarjetaSaldoParticipanteTest.java`, totalmente desacopladas de `VistaPrincipal`, para validar el estado inicial, los setters, la lógica visual, el control de errores y los eventos del componente.
- 
-### 3.3.1. Enfoque técnico (JUnit 4.13.2 + EDT)
- 
-Como PayClear está desarrollado en Java Swing con FlatLaf y gestionado con **Ant** en NetBeans, se ha utilizado **JUnit 4.13.2** (que incluye `assertThrows` desde la versión 4.13) junto con **Hamcrest**, la librería de comparaciones que usa JUnit 4. Así se garantiza la compatibilidad con el ejecutor de pruebas de Ant en el IDE y se evitan los fallos de detección del motor de JUnit 5 en proyectos Ant. Para las pruebas de interacción se simula el evento de ratón directamente sobre el Event Dispatch Thread (EDT) mediante `SwingUtilities.invokeAndWait` y `MouseEvent`, porque Swing solo se debe tocar desde ese hilo.
- 
-### 3.3.2. Resumen de los casos probados
- 
-| # | Método de prueba | Tipo | Qué se comprueba | Resultado |
-| :-: | :--- | :--- | :--- | :-: |
-| 1 | `testValoresPorDefecto` | Unitaria | Que el constructor sin argumentos inicialice el nombre a `"Participante"`, el saldo a `0.0` y el foco activado (`isFocusable()`). | PASS |
-| 2 | `testSettersModificanEstadoInterno` | Unitaria | Que `setNombreParticipante` y `setSaldoActual` actualicen correctamente el estado interno (`assertEquals`). | PASS |
-| 3 | `testEstadoVisualColoresPorSaldo` | Visual | Que el color de estado corresponda a acreedor (verde) con saldo positivo, deudor (rojo) con negativo y saldado (gris) con cero. | PASS |
-| 4 | `testValoresNulosLanzanExcepcion` | Robustez | Que pasar nombre nulo o en blanco, o cualquiera de los tres colores a `null`, lance `IllegalArgumentException` (`assertThrows`). | PASS |
-| 5 | `testClicDisparaActionListener` | UI (Ratón) | Que simular un clic izquierdo (`MouseEvent.MOUSE_CLICKED`) en el EDT notifique al `ActionListener` registrado. | PASS |
-| 6 | `testCambioSaldoDisparaPropertyChangeEvent` | Eventos | Que modificar el saldo dispare un `PropertyChangeEvent` para `PROP_SALDO` con el valor antiguo (`0.0`) y el nuevo (`100.0`). | PASS |
- 
-### 3.3.3. Salida de las pruebas
- 
-La batería completa se ha ejecutado desde NetBeans con el 100 % de las pruebas superadas (`6/6`) en `0,151 s`:
+La estructura de la tarjeta sigue este esquema:
  
 ```text
-Testsuite: TarjetaSaldoParticipanteTest
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0,151 sec
- 
-test-single:
-BUILD SUCCESSFUL (total time: 1 second)
++---------------------------------------------------------------------------+
+| [Badge Cat.]  Cena Supermercado Mercadona               [ 48,50 € ]       |
+|               Pagado por: Jesús · 22/11/2026            [ PENDIENTE ]     |
+|                                              [Saldar] [Editar] [Eliminar] |
++---------------------------------------------------------------------------+
 ```
  
-![Resultado de la ejecución de pruebas en NetBeans](img/salidaPantalla_pruebas.png)
+Para mantener la misma línea gráfica que ya usamos en los sprints anteriores de **PayClear** sin depender de recursos gráficos externos:
+- **Tipografías:** `Manrope` en negrita (`15pt` / `16pt`) para el título del gasto y el importe, y `DM Sans` (`12pt`) para el pagador, la fecha y la etiqueta de estado.
+- **Indicador de categoría y botones:** La categoría se representa mediante un distintivo circular dibujado de forma nativa en Swing con sus iniciales (ej. `GE`, `CO`), y las acciones utilizan botones estándar con texto (`Saldar` / `Deshacer`, `Editar`, `Eliminar`).
+### Estados visuales de la tarjeta
+ 
+| Estado | Aspecto visual (FlatLaf) | Cuándo se activa |
+| :--- | :--- | :--- |
+| **Normal (Pendiente)** | Borde gris claro (`1px solid #D0D7DE`, esquinas redondeadas `arc: 12`), fondo blanco `#FFFFFF` y etiqueta ámbar `#FFF8C5`. | Estado por defecto cuando el gasto aún no se ha liquidado. |
+| **Hover** | Borde verde `#38B28B`, fondo `#F6FFFA` y cursor en forma de mano (`HAND_CURSOR`). | Al pasar el ratón por encima de la tarjeta. |
+| **Seleccionado** | Borde morado más marcado (`2px solid #3C2A96`) y fondo `#EEEDFF`. | Cuando el usuario hace clic sobre la tarjeta para ver su detalle (`selected = true`). |
+| **Saldado** | Borde verde `#38B28B`, fondo verde suave `#E6F7EE` y etiqueta verde `#1A7F37`. | Cuando el gasto ya está pagado/liquidado (`settled = true`). |
+| **Deshabilitado** | Fondo gris `#F3F4F6` y botones internos bloqueados. | Mientras se está guardando o sincronizando en segundo plano (`enabled = false`). |
  
 ---
  
-## 3.4. Javadoc y empaquetado del .jar
+## 3. API pública y requisitos JavaBean
  
-**Responsable:** Guillermo Eugui Sánchez
+Para que el componente se pueda arrastrar e integrar sin errores en editores visuales de Swing/Matisse, cumple las reglas del patrón **JavaBean**: clase pública, serializable, **constructor público sin parámetros**, propiedades privadas con valores por defecto y métodos `getters` y `setters` públicos.
  
-Una vez cerradas las pruebas unitarias de `TarjetaSaldoParticipante`, se ha documentado el componente y se ha empaquetado el proyecto `PayClearComponentes` como librería independiente, para poder importarlo desde la aplicación principal sin dependencias externas.
+### Constructores
+- `public ExpenseCardPanel()` — **Constructor vacío obligatorio** (inicializa la tarjeta con los valores por defecto).
+- `public ExpenseCardPanel(String expenseId, String title, double amount, String payerName, String dateText, boolean settled)` — Constructor completo para instanciarla rápido desde código.
+### Propiedades, valores por defecto y métodos accesores
+
+| Propiedad | Tipo | Valor por defecto | Métodos públicos | Qué actualiza en pantalla |
+| :--- | :--- | :--- | :--- | :--- |
+| `expenseId` | `String` | `""` | `getExpenseId()` / `setExpenseId(String)` | ID interno del gasto (no se muestra al usuario). |
+| `title` | `String` | `"Nuevo gasto"` | `getTitle()` / `setTitle(String)` | Texto principal con el concepto del gasto. |
+| `amount` | `double` | `0.00` | `getAmount()` / `setAmount(double)` | Importe formateado en euros (`0,00 €`). |
+| `payerName` | `String` | `"Sin asignar"` | `getPayerName()` / `setPayerName(String)` | Texto `Pagado por: <nombre>`. |
+| `dateText` | `String` | `"--/--/----"` | `getDateText()` / `setDateText(String)` | Fecha del gasto junto al pagador. |
+| `category` | `String` | `"GENERAL"` | `getCategory()` / `setCategory(String)` | Actualiza el distintivo visual de categoría a la izquierda. |
+| `settled` | `boolean` | `false` | `isSettled()` / `setSettled(boolean)` | Cambia la tarjeta entre *Pendiente* y *Saldado*. |
+| `selected` | `boolean` | `false` | `isSelected()` / `setSelected(boolean)` | Activa o quita el borde morado de selección. |
+| `accentColor` | `Color` | `new Color(56, 178, 139)` | `getAccentColor()` / `setAccentColor(Color)` | Color de acento del componente. |
+
+---
  
-### 3.4.1. Documentación del código y DocLint
+## 4. Cómo se comunica con el resto de la app (Eventos)
  
-* **Clase, constructor y métodos públicos:** se han revisado todos los comentarios Javadoc de `TarjetaSaldoParticipante.java` añadiendo las etiquetas `@param`, `@return`, `@throws` (en los setters que lanzan `IllegalArgumentException` con valores nulos o vacíos) y `@see`.
-* **Constantes públicas:** se han documentado `PROP_NOMBRE`, `PROP_SALDO` y `TOLERANCIA` mostrando su valor real mediante `{@value}`.
-* **Documentación del paquete:** se ha creado `package-info.java` dentro de `com.payclear.componente` en `PayClearComponentes` (desde *New > Other > Java > Java Package Info*) explicando el propósito del paquete, el componente incluido y los requisitos de uso.
-* **Reglas de DocLint:** se ha limpiado el HTML de los comentarios para cumplir las comprobaciones estrictas de Javadoc: encabezados a partir de `<h2>`, listas `<ul>` fuera de etiquetas `<p>` y uso de `{@code ...}` para los símbolos `<` y `>`.
-### 3.4.2. Codificación UTF-8 y generación del Javadoc
+Para no mezclar la interfaz gráfica con la lógica de datos, la tarjeta avisa de lo que hace el usuario mediante la interfaz `com.payclear.ui.events.ExpenseCardListener`:
  
-Para evitar que las tildes, la `ñ` o el símbolo `✓` salieran rotos en Windows al generar el HTML, se ha comprobado que la codificación en *Properties > Sources* está en **UTF-8** y se han verificado las siguientes líneas en `PayClearComponentes/nbproject/project.properties`:
+```java
+package com.payclear.ui.events;
  
-```properties
-source.encoding=UTF-8
-javadoc.additionalparam=-encoding UTF-8 -charset UTF-8 -docencoding UTF-8
+import java.util.EventListener;
+ 
+public interface ExpenseCardListener extends EventListener {
+    void onCardSelected(String expenseId);
+    void onSettleToggled(String expenseId, boolean newSettledState);
+    void onEditRequested(String expenseId);
+    void onDeleteRequested(String expenseId);
+}
 ```
  
-Al ejecutar **Generate Javadoc** sobre `PayClearComponentes` se ha obtenido `BUILD SUCCESSFUL` sin errores de DocLint. Después se ha abierto `PayClearComponentes/dist/javadoc/index.html` en el navegador para comprobar que se renderizan bien las tildes, la descripción del paquete, el `enum Estado`, las constantes y todos los métodos públicos.
- 
-![Documentación generada con Javadoc](img/salidaJavadoc_pruebas.png)
- 
-### 3.4.3. Empaquetado del .jar y subida al repositorio
- 
-Se ha ejecutado **Clean and Build** sobre `PayClearComponentes`, generando `PayClearComponentes/dist/PayClearComponentes.jar`. Revisando el contenido del archivo desde NetBeans se confirma que incluye el manifiesto (`META-INF/MANIFEST.MF`) y todas las clases compiladas del paquete `com.payclear.componente`:
- 
-* `TarjetaSaldoParticipante.class`
-* `TarjetaSaldoParticipante$Estado.class`
-* Clases internas de los listeners (`$1`, `$2`, `$3`)
-* `package-info.class`
-El componente no necesita recursos gráficos ni iconos dentro del `.jar`, ya que toda la parte visual se pinta con colores y tipografía en Swing.
- 
-![Contenido del archivo PayClearComponentes.jar](img/captura_contenido_jar.png)
- 
-Por último, como el `.gitignore` de la raíz bloqueaba cualquier carpeta `dist/`, se ha cambiado la regla `dist/` por `PayClear/dist/`. Así se siguen ignorando los temporales de la aplicación principal, pero se pueden subir al repositorio `PayClearComponentes/dist/PayClearComponentes.jar` y `PayClearComponentes/dist/javadoc/`.
- 
+La clase `ExpenseCardPanel` incluirá estos dos métodos para registrar o quitar escuchadores:
+- `public void addExpenseCardListener(ExpenseCardListener listener)`
+- `public void removeExpenseCardListener(ExpenseCardListener listener)`
 ---
  
-## 3.5. Integración en VistaPrincipal
+## 5. Criterios de aceptación (para las pruebas de `T-3.5`)
  
-**Responsables:** José Luis Segura, Jesús Cabeza y Guillermo Eugui
- 
-* **Dependencias y paleta:** se vinculó `PayClearComponentes.jar` en las librerías del proyecto principal y se dio de alta el JavaBean `TarjetaSaldoParticipante` dentro de la paleta de componentes de Matisse.
-* **Sustitución de paneles:** se retiraron las tarjetas estáticas anteriores (`pnlStatAcreedor`, `pnlStatDeudor`, `pnlStatNeto`) del panel superior (`pnlStats`) y se reemplazaron por tres instancias del nuevo componente, asignando los estados iniciales de saldo para Guillermo, José Luis y Jesús.
-* **Filtrado por participante:** se conectó el evento `actionPerformed` de cada tarjeta para capturar el nombre del participante con `evt.getActionCommand()` y filtrar los movimientos de la tabla según el pagador.
-* **Ajustes de layout y estilos:** se reorganizó el contenedor en `GridLayout` para que las tarjetas mantengan un reparto simétrico a lo ancho y se aplicó el Look & Feel de FlatLaf.
-* **Accesibilidad:** se comprobó la interacción tanto con ratón (estados hover y clic) como con teclado (`Tab` para mover el foco con su borde visible y disparo con `Intro` o `Espacio`).
+El componente se dará por válido cuando pase estas comprobaciones (que servirán de base para los tests de JUnit 5):
+
+1. **CA-01 (Constructor vacío):** Al hacer `new ExpenseCardPanel()`, la tarjeta se crea sin lanzar excepciones y muestra sus valores por defecto (`"Nuevo gasto"`, `0,00 €`, pendiente).
+2. **CA-02 (Actualización de propiedades):** Al llamar a cualquier `setter` (por ejemplo, `setTitle` o `setAmount`), el texto o estilo de la tarjeta cambia al instante y lanza el `PropertyChangeEvent` correspondiente.
+3. **CA-03 (Control de importes negativos):** Si se intenta pasar un importe menor que `0` en `setAmount`, se deja en `0.00` o se lanza una `IllegalArgumentException` controlada sin romper la vista.
+4. **CA-04 (Botón Saldar):** Al pulsar el botón de saldar, cambia el valor de `isSettled()` y se ejecuta `onSettleToggled` en todos los *listeners* conectados.
+5. **CA-05 (Botones Editar y Eliminar):** Al pulsar editar o eliminar, se dispara una sola vez `onEditRequested` u `onDeleteRequested` pasando el `expenseId` correcto.
+6. **CA-06 (Estado deshabilitado):** Si `setEnabled(false)` está activo, los botones dejan de responder y no se lanza ningún evento al hacer clic.
 ---
+
+## 6. Validación del Hito
  
-## Fuentes
+- **Aprobado por:** Jesús Cabeza (Product Owner & Diseñador UI/UX).
+## T-3.2 Clase base y propiedades del componente
  
-### Material del profesor (Desarrollo de Interfaces, Campus Cámara Comercio Sevilla)
+En esta tarea he programado la ExpenseCardPanel, la tarjeta que sale por cada gasto del grupo, a partir de lo que dejó Jesús en la T-3.1. Está en un proyecto aparte, PayClearUI (Java Class Library, Java 17), para poder sacarla luego en su propio .jar.
  
-* Acosta Lugo, W. (2026). *Arquitectura y creación de componentes visuales reutilizables bajo el estándar JavaBeans. Implementación y valoración didáctica con Apache NetBeans, Swing y Matisse* [Artículo]. (3.1)
-* Acosta Lugo, W. (2026). *Introducción a Java Swing: conceptos y eventos en el desarrollo de interfaces* [Artículo]. (3.2)
-* Acosta Lugo, W. (2026). *Guía rápida: creación, empaquetado y despliegue de una librería de componentes visuales (JavaBeans) en Apache NetBeans* [Guía]. (3.1, 3.4, 3.5)
-* Acosta Lugo, W. (2026). *Guía técnica: creación, empaquetado y despliegue de una librería de componentes visuales (JavaBeans) en Apache NetBeans* [Guía]. (3.1, 3.4, 3.5)
-* Acosta Lugo, W. (2026). *JUnit: guía de utilización* [Guía]. (3.3)
-* Acosta Lugo, W. (2026). *Java Docs en nuestros proyectos* [Guía]. (3.4)
-* Acosta Lugo, W. (2026). *Guía de buenas prácticas: generación exitosa de Javadoc en entornos Java modernos* [Guía]. (3.4)
-* Acosta Lugo, W. (2026). *Librerías .jar y Javadoc en NetBeans. Guía práctica para empaquetar y documentar componentes* [Ficha didáctica RA3]. (3.4, 3.5)
-* Desarrollo de Interfaces (2026). *Creación y despliegue de componentes visuales. Guía conceptual y técnica del Resultado de Aprendizaje 3* [Presentación]. (3.1 a 3.5)
-* Desarrollo de Interfaces (2026). *Statement of Work (SOW) & Sprint Backlog – Sprint 3: Modularidad y componentes propios*, y su anexo [Documento del sprint]. (Todo el sprint)
-### Documentación oficial
+### Clase base que hereda de los controles de Swing
  
-* Oracle. *Properties*. The Java Tutorials (JavaBeans). https://docs.oracle.com/javase/tutorial/javabeans/writing/properties.html (3.1)
-* Oracle. *What Is an Interface?* The Java Tutorials. https://docs.oracle.com/javase/tutorial/java/concepts/interface.html (3.1)
-* Apache NetBeans. *Developing General Java Applications*. https://netbeans.apache.org/tutorial/main/kb/docs/java/javase-intro/ (3.1)
-* Oracle. *How to Write a Mouse Listener*. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html (3.2)
-* Oracle. *How to Write a Key Listener*. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/keylistener.html (3.2)
-* Oracle. *How to Write an Action Listener*. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/events/actionlistener.html (3.2)
-* Oracle. *How to Support Assistive Technologies*. The Java Tutorials. https://docs.oracle.com/javase/tutorial/uiswing/misc/access.html (3.2)
-* Oracle. *The Event Dispatch Thread*. The Java Tutorials (Concurrency in Swing). https://docs.oracle.com/javase/tutorial/uiswing/concurrency/dispatch.html (3.3)
-* JUnit. *Exception testing*. JUnit 4 Wiki. https://github.com/junit-team/junit4/wiki/Exception-testing (3.3)
-* JUnit. *Class Assert*. JUnit 4.13 API. https://junit.org/junit4/javadoc/4.13/org/junit/Assert.html (3.3)
-* Oracle. *How to Write Doc Comments for the Javadoc Tool*. https://www.oracle.com/technical-resources/articles/java/javadoc-tool.html (3.4)
-* Oracle. *Packaging Programs in JAR Files*. The Java Tutorials. https://docs.oracle.com/javase/tutorial/deployment/jar/ (3.4)
-* Apache NetBeans. *Designing a Swing GUI in NetBeans IDE*. https://netbeans.apache.org/tutorial/main/kb/docs/java/quickstart-gui/ (3.5)
+La clase está en com.payclear.ui.components y hereda de JPanel, así que la cadena queda Object > Component > Container > JComponent > JPanel > ExpenseCardPanel. Implementa Serializable y tiene un constructor vacío, que es lo que necesita un JavaBean para poder usarse en Matisse [2], [3]. También tiene el constructor completo que pedía la especificación, con el id, el título, el importe, el pagador, la fecha y si está saldado.
  
+La tarjeta se limita a pintar y a avisar. No conoce la clase Expense ni toca los JSON: los datos le llegan por los setters, y de eso se encargará el controlador cuando la metamos en la app.
+ 
+### Propiedades privadas con valores por defecto
+ 
+Tiene 9 propiedades privadas, y cada una empieza con un valor que no rompe nada:
+
+- expenseId: ""
+- title: "Nuevo gasto"
+- amount: 0.0
+- payerName: "Sin asignar"
+- dateText: "--/--/----"
+- category: "GENERAL"
+- settled: false
+- selected: false
+- accentColor: verde (56, 178, 139)
+Si a un setter le llega un dato que no vale, la tarjeta no falla. Un importe negativo se queda en 0,00 € (CA-03), un título vacío pasa a "Nuevo gasto", una categoría que no sea GENERAL, COMIDA, TRANSPORTE, CASA u OCIO pasa a GENERAL, y si el color de acento llega nulo se mantiene el que tenía.
+
+### Getters y setters que repintan
+
+Cada propiedad tiene su get (o su is, si es boolean) y su set. Todos los set siguen los mismos pasos: comprueban el dato, guardan el valor de antes, ponen el nuevo, avisan del cambio con un PropertyChangeSupport (CA-02) y llaman a actualizarVista(), que cambia los textos y los colores y hace repaint() [3], [4]. El único que no repinta es setExpenseId, porque el id no se ve en la tarjeta.
+
+Así salen los estados de la especificación: pendiente, saldado, seleccionado y deshabilitado. El hover ya está preparado en la clase, aunque no se activa con el ratón hasta la T-3.3. También he sobrescrito setEnabled, porque al deshabilitar un JPanel los botones de dentro seguían funcionando. Ahora se ponen grises y no hacen nada (CA-06).
+
+### Cosas que he decidido yo
+
+Estos puntos no estaban claros en la especificación y no quería quedarme parado, así que los he decidido yo. Jesús los puede cambiar cuando revise el Pull Request:
+
+- Un importe negativo, que no sea un número o que sea infinito se guarda como 0,00, sin lanzar ningún error.
+- No hay iconos SVG. El icono de la categoría lo dibuja la propia tarjeta (un círculo con las dos primeras letras) y los botones llevan texto, para no depender de archivos ni de librerías.
+- Si coinciden varios estados, el orden es deshabilitado, seleccionado, hover, saldado y normal. La etiqueta de PENDIENTE o SALDADO sale siempre.
+- El botón pone Saldar o Deshacer según cómo esté el gasto.
+### Prueba
+ 
+He hecho una ventana de prueba, ExpenseCardTestHarness, que está en Test Packages y no va en el .jar. Tiene cinco tarjetas: una con los valores por defecto, una pendiente, una saldada, una seleccionada y una deshabilitada con importe negativo, que sale como 0,00 €.
+ 
+### Lo que falta
+ 
+- Crear la rama feature/T3.2-custom-button desde develop, subir ahí el código y abrir el Pull Request para que lo revise un compañero.
+- addExpenseCardListener y removeExpenseCardListener se quedan vacíos en esta tarea, porque los eventos van en la T-3.3.
+## T-3.3 Sistema de eventos y listeners
+ 
+En esta tarea he hecho que la ExpenseCardPanel responda al ratón, al teclado y a sus botones, y que avise hacia fuera con su propio listener. Así lo pide el SOW [1]: la tarjeta solo recoge lo que hace el usuario y avisa, y lo de guardar, borrar o editar lo hace el controlador.
+ 
+### Eventos de ratón, teclado y foco
+ 
+Todo está en el método prepararEventosDelUsuario(), que se llama desde el constructor [5], [6], [7]:
+ 
+- Ratón (MouseAdapter eventosRaton): al entrar se activa el hover y al salir se quita. Mientras mantienes pulsado el botón izquierdo, la tarjeta se oscurece un poco y al soltar vuelve a su color. Un clic izquierdo en la tarjeta avisa de que se ha seleccionado. Los tres botones tienen el mismo MouseAdapter, para que el hover no se quite al pasar de la tarjeta a un botón. Para saber si el ratón ha salido de verdad uso getMousePosition, que devuelve null cuando ya no está encima.
+- Teclado (KeyAdapter): la tarjeta es focusable, así que se llega a ella con Tab, y con Intro o Espacio se selecciona.
+- Foco (FocusAdapter): cuando la tarjeta tiene el foco, el borde se pinta más grueso y con el color de acento, para que se vea dónde está el teclado.
+- Botones: los tres comparten un ActionListener (pulsacionBotones) que mira con un if cuál se ha pulsado y lanza su aviso.
+### Listener propio: ExpenseCardListener
+ 
+Es la interfaz de eventos que definió Jesús en la T-3.1 y que creé en la T-3.2, en com.payclear.ui.events. Tiene un método por cada cosa que puede hacer el usuario:
+ 
+- onCardSelected(expenseId): clic en la tarjeta o Intro/Espacio.
+- onSettleToggled(expenseId, newSettledState): botón Saldar o Deshacer, con el estado que pide el usuario.
+- onEditRequested(expenseId): botón Editar.
+- onDeleteRequested(expenseId): botón Eliminar.
+Usé una interfaz propia en vez de un ActionListener para que quien escucha sepa directamente qué ha pasado y con qué gasto.
+
+En la tarjeta he rellenado los dos métodos que se quedaron vacíos en la T-3.2. addExpenseCardListener añade el escuchador a la lista escuchadoresTarjeta, salvo que llegue null o ya estuviera, y removeExpenseCardListener lo quita. Para avisar hay cuatro métodos (avisarTarjetaSeleccionada, avisarCambioDeSaldado, avisarPeticionEditar y avisarPeticionEliminar) que recorren la lista y llaman al método que toca de cada escuchador.
+
+### Desacoplado de la lógica de negocio
+
+La tarjeta no cambia sus datos por su cuenta, solo avisa. Al pulsar Saldar no se marca como saldada: manda onSettleToggled con true, el controlador guarda el cambio y luego llama a setSettled(true). Así, si algo falla al guardar, la tarjeta no enseña algo que no es verdad. Con el clic pasa lo mismo: el controlador recibe onCardSelected y decide cuál queda seleccionada. Editar y Eliminar solo avisan, y la tarjeta no sabe nada de JSON ni de formularios.
+
+Lo único que cambia la propia tarjeta es lo visual: el hover, el oscurecido al pulsar y el borde del foco.
+
+### Deshabilitada no avisa (CA-06)
+
+
+
+
+
+
+
+Si la tarjeta está deshabilitada, el hover no se activa y los cuatro métodos de aviso terminan sin avisar a nadie, así que no llega ningún evento.
+
+### Prueba
+
+
+
+
+
+
+
+
+
+
+He cambiado la ventana de prueba ExpenseCardTestHarness (en Test Packages, fuera del .jar) para que haga de controlador. Escucha las cinco tarjetas, escribe abajo cada evento que le llega y hace lo mismo que haría el controlador de verdad: deja seleccionada solo la tarjeta que pulsas, salda o deshace la que toca y quita la tarjeta al pulsar Eliminar.
+
+Lo he probado con el ratón y con el teclado:
+
+
+
+
+
+- Clic en una tarjeta: sale onCardSelected y solo esa queda seleccionada.
+- Saldar: sale onSettleToggled(..., true), la tarjeta pasa a SALDADO y el botón cambia a Deshacer, que manda false.
+- Editar y Eliminar: salen sus eventos, y con Eliminar la tarjeta desaparece.
+- Tab hasta una tarjeta e Intro o Espacio: sale onCardSelected.
+- La tarjeta deshabilitada no manda nada.
+![ExpenseCardPanel funcionando en la ventana de prueba](img/T-3.3_05_prueba_despacho_ventana.png)
+
+### Cosas que he decidido yo
+
+
+
+
+
+
+
+- La tarjeta avisa y el controlador decide. Ni Saldar ni el clic cambian los datos de la tarjeta directamente.
+- Intro y Espacio seleccionan la tarjeta. No he puesto ninguna tecla para borrar, para que nadie elimine un gasto sin querer.
+- He cambiado el Javadoc de onSettleToggled en ExpenseCardListener: newSettledState es el estado que pide el usuario y la tarjeta no cambia hasta que el controlador lo confirma.
+### Lo que falta
+
+- Crear la rama feature/T3.3-event-listener desde develop, subir el código y abrir el Pull Request para que lo revise un compañero.
+- Las pruebas automáticas de los eventos con JUnit van en la T-3.5.
+- Meter la tarjeta en la aplicación y conectar el listener con el controlador de verdad es la T-3.6.
+## T-3.4. Configuración de adaptadores y enlace con la capa de persistencia
+
+- **Responsable:** Guillermo Eugui Sánchez (Backend & Data Integration Lead)
+- **Riesgo prevenido:** `R-02` (Bloqueo del hilo de interfaz por operaciones de acceso a datos)
+Para que las vistas de PayClear no trabajen con datos fijos ni mezclen la lógica de guardado con el código de Swing, en esta tarea hemos montado las capas de modelo, adaptadores y persistencia local, asegurando que ninguna lectura o escritura en disco se ejecute sobre el hilo gráfico (UI Thread).
+
+---
+
+### 1. Modelos de dominio (`com.payclear.modelo`)
+
+Se han creado las clases base que representan los datos reales de la aplicación, todas implementando `Serializable` para poder guardarlas directamente en local:
+
+- **`Participante`:** almacena `id`, `nombre` y `saldo`.
+- **`Gasto`:** guarda `concepto`, `pagador`, `importe` y `fecha` (`LocalDate`).
+- **`Grupo`:** agrupa el nombre del grupo junto con su lista de `Participante` y su lista de `Gasto`.
+De esta forma, tanto las tarjetas como las tablas consumen objetos tipados en lugar de textos sueltos.
+
+---
+
+### 2. Adaptadores y enlace de datos (`com.payclear.adaptador`)
+
+Para conectar nuestros modelos con los componentes visuales sin acoplar la interfaz a la estructura interna de los datos, se han implementado dos adaptadores:
+ 
+- **`TarjetaSaldoAdapter`:** hace de puente entre el modelo `Participante` y el componente propio `TarjetaSaldoParticipante` (importado desde `PayClearComponentes.jar`).
+  - `crearTarjeta(participante, alSeleccionar)` instancia la tarjeta, vuelca nombre y saldo, y conecta su `ActionListener` a un `Consumer<Participante>`.
+  - `actualizarTarjeta(tarjeta, participante)` refresca el nombre y el saldo actual cuando cambian los datos.
+  - `crearListaTarjetas(participantes, alSeleccionar)` genera de golpe todas las tarjetas de un grupo.
+- **`GastoTableModel`:** extiende `AbstractTableModel` para enlazar una `List<Gasto>` directamente con cualquier `JTable`. Define las columnas (`Concepto`, `Pagador`, `Importe`, `Fecha`), formatea el importe a dos decimales con `€` y actualiza la tabla mediante `setGastos(...)` llamando a `fireTableDataChanged()`.
+---
+
+### 3. Persistencia local desacoplada (`com.payclear.persistencia`)
+
+Para no atar la aplicación a un único sistema de almacenamiento, se ha separado el contrato de la implementación:
+
+- **`RepositorioPayClear`:** interfaz con los métodos `cargarGrupos()` y `guardarGrupos(List<Grupo>)`.
+- **`RepositorioLocal`:** implementación que serializa y deserializa la lista de grupos usando `ObjectOutputStream` y `ObjectInputStream` en `~/.payclear/datos.dat` (o en la ruta que se le pase por constructor para pruebas). Ambos métodos están marcados como `synchronized` para evitar lecturas o escrituras simultáneas sobre el mismo archivo.
+---
+
+
+
+
+### 4. Ejecución asíncrona y mitigación del riesgo R-02 (`com.payclear.servicio`)
+
+En el SOW identificamos el riesgo **R-02** porque acceder a disco desde el *Event Dispatch Thread* (EDT) congela la ventana de Swing. Para evitarlo se han creado dos clases:
+
+
+- **`EjecutorAsincrono`:** encapsula un `SwingWorker<T, Void>` genérico. Recibe una tarea (`Callable<T>`) que corre en segundo plano dentro de `doInBackground()`, y dos callbacks (`alCompletarEnUI` y `alFallarEnUI`) que se ejecutan en `done()`, ya de vuelta en el hilo de interfaz.
+- **`GestorPersistenciaAsync`:** envuelve cualquier `RepositorioPayClear` y expone `cargarGruposAsync(...)` y `guardarGruposAsync(...)` apoyándose en `EjecutorAsincrono`. Así las vistas nunca llaman directamente al repositorio ni bloquean el renderizado.
+---
+
+### 5. Verificación (`PruebaT34`)
+
+Para comprobar que el flujo completo funciona antes de llevarlo a las pantallas principales, se ha creado la clase `com.payclear.servicio.PruebaT34`. Esta prueba guarda un grupo de ejemplo en un archivo temporal, lo vuelve a cargar de forma asíncrona y pinta tanto las tarjetas (con `TarjetaSaldoAdapter`) como la tabla de gastos (con `GastoTableModel`).
+
+En cada paso se comprueba con `SwingUtilities.isEventDispatchThread()` en qué hilo se está ejecutando el código:
+
+```text
+Guardando en hilo: SwingWorker-pool-1-thread-1 | Es UI Thread (debe ser false): false
+Guardado OK en UI Thread (debe ser true): true
+Cargando en hilo: SwingWorker-pool-1-thread-2 | Es UI Thread (debe ser false): false
+Cargado OK en UI Thread (debe ser true): true
+```
+ 
+---
+
+## T-3.5. Pruebas unitarias de `ExpenseCardPanel`
+
+- **Responsable:** Guillermo Eugui Sánchez 
+- **Riesgo prevenido:** `R-03`
+Para comprobar que `ExpenseCardPanel` no falla antes de meterlo en las pantallas principales, hemos montado 6 pruebas automáticas con **JUnit 5** en `PayClearUI/test/com/payclear/ui/components/ExpenseCardPanelTest.java`.
+
+### Configuración (JUnit 5 + modo *headless*)
+
+
+
+
+
+
+
+
+- **Librería en local:** metimos `junit-platform-console-standalone-1.14.4.jar` en `PayClearUI/lib/` con ruta relativa para que funcione al clonar el repo sin tocar nada.
+- **Modo *headless*:** configuramos `PayClearUI/build.xml` para lanzar `ConsoleLauncher` con `-Djava.awt.headless=true`. Así pasan todos los tests sin abrir ventanas y queda listo para CI.
+- **Hilo gráfico (EDT):** los clics simulados van dentro de `SwingUtilities.invokeAndWait` porque Swing no es *thread-safe*.
+### Qué se ha probado
+
+| # | Test | Tipo | Qué comprueba |
+| :-: | :--- | :--- | :--- |
+| 1 | `testValoresPorDefecto` | Unitaria | El constructor vacío carga bien los textos, `0.0`, `settled/selected` a `false` y foco activo. |
+| 2 | `testValidacionLimitesYValoresNulos` | Robustez | Nulos, textos vacíos, importes negativos, `NaN`, infinito y categorías raras no rompen nada. |
+| 3 | `testPropiedadesLigadasDisparanPropertyChange` | Eventos | Cambiar importe o `settled` lanza el `PropertyChangeEvent` con valor antiguo y nuevo. |
+| 4 | `testClicTarjetaDisparaOnCardSelectedEnEDT` | UI (Ratón) | Un clic simulado en el EDT avisa a `onCardSelected`. |
+| 5 | `testBotonesInternosDisparanEventosEnEDT` | UI (Botones) | Pulsar por código (`doClick`) Saldar, Editar y Eliminar dispara sus 3 callbacks. |
+| 6 | `testTarjetaDeshabilitadaBloqueaBotones` | Robustez / UI | Con `setEnabled(false)` los botones se bloquean y no salta ningún evento. 
+ 
+### Resultado
+ 
+Al pulsas **Test** en NetBeans pasan **6 de 6** en `682 ms`, sin abrir interfaz y generando el XML en `build/test/results/TEST-junit-jupiter.xml`:
+
+```text
+ExpenseCardPanelTest ✔ (6 tests successful, 0 failed - 682 ms)
+BUILD SUCCESSFUL
+```
+ 
+![Resultados JUnit](img/Test_PayClearUI.png)
+ 
+## T-3.6 Integración del componente en la aplicación principal
+ 
+En esta tarea he metido la ExpenseCardPanel en la vista de historial de PayClear (VistaHistorial). Antes esa vista tenía tres filas de gastos hechas a mano en el diseñador, y ahora cada gasto es una tarjeta ExpenseCardPanel conectada a un controlador.
+ 
+### Librería
+ 
+Generé PayClearUI.jar con Clean and Build en el proyecto PayClearUI y lo copié a PayClear/lib. Luego lo añadí en Properties → Libraries con ruta relativa (lib/PayClearUI.jar), igual que FlatLaf y PayClearComponentes, para que funcione en todos los ordenadores al hacer pull.
+ 
+### Instanciación del control en la vista
+ 
+- En el constructor de VistaHistorial, después de initComponents(), se crea el controlador y se cargan los gastos.
+- El método mostrarGastos(List&lt;Expense&gt;) vacía pnlMovimientos y crea una ExpenseCardPanel por cada gasto con sus datos: id, concepto, importe, quién pagó, fecha, categoría y si está saldado.
+- Cada tarjeta lleva un ancho máximo para que en el BoxLayout ocupe toda la fila sin crecer de alto [8].
+- Los datos de prueba son los mismos de la maqueta del historial (cena en restaurante, compra del piso y taxi), para que la vista siga cuadrando.
+### Flujo de datos y eventos
+
+He creado la clase ControladorHistorial en el paquete com.payclear.controlador. Guarda la lista de gastos (modelo Expense) e implementa ExpenseCardListener, así que se apunta a todas las tarjetas con addExpenseCardListener.
+
+El flujo siempre es el mismo: la tarjeta avisa, el controlador cambia el modelo y luego le dice a la vista qué tiene que enseñar.
+
+- onCardSelected: deja seleccionada solo la tarjeta pulsada.
+- onSettleToggled: pasa el gasto a saldado o a pendiente, la tarjeta cambia y se actualiza el texto de pagos pendientes de arriba.
+- onEditRequested: pide el concepto nuevo con un JOptionPane [9]. Si cancelas o lo dejas vacío, no cambia nada.
+- onDeleteRequested: pide confirmación y, si dices que sí, quita el gasto de la lista, vuelve a pintar las tarjetas y actualiza el número de movimientos.
+Los diálogos están en la vista (pedirNuevoConcepto y confirmarEliminar), para que el controlador no tenga que crear ventanas.
+
+### Conflictos de maquetación y del .form (R-05)
+
+El riesgo R-05 del SOW [1] habla de los conflictos en los ficheros de interfaz declarativa.
+
+- No he tocado VistaHistorial.form ni el código generado de initComponents(). Las tarjetas se crean por código, fuera de los bloques que regenera NetBeans. Así, si otro compañero cambia la vista en el diseñador, no habrá conflicto en el .form al hacer merge, que es el fichero que más problemas da porque es un XML muy largo.
+- Me encontré un problema de maquetación: en el .form, el panel pnlCard tiene un alto fijo pensado para las tres filas de la maqueta, y con las tarjetas la última salía cortada. Lo arreglé quitando ese alto fijo desde el código (pnlCard.setPreferredSize(null)) para que el panel crezca con las tarjetas.
+- El main de VistaHistorial usaba Nimbus y lo cambié a FlatLightLaf, que es el tema del resto de la aplicación.
+### Prueba
+
+Lo he probado abriendo VistaHistorial: salen las tres tarjetas y, al saldar, seleccionar, editar y eliminar, se actualizan la tarjeta y los textos de arriba.
+
+
+
+
+
+![VistaHistorial con las tarjetas ExpenseCardPanel funcionando](img/T-3.6_historial_tarjetas.png)
+
+### Lo que falta
+
+
+
+
+- Los gastos todavía no se guardan en disco. La persistencia de la T-3.4 trabaja con Grupo y Gasto, así que para guardar las tarjetas habría que meter los Expense en el Grupo o pasar de Expense a Gasto.
+- Las filas de la maqueta siguen en el .form aunque no se vean, porque se quitan al arrancar. Se pueden borrar en el diseñador cuando nadie más esté tocando esa vista.
+## T-3.7. Empaquetado modular (JAR) y documentación técnica
+
+- **Responsable:** Guillermo Eugui Sánchez
+Con las pruebas unitarias ya bien ejecutadas y el componente funcionando dentro de `VistaHistorial`, en esta última tarea hemos empaquetado `PayClearUI` como librería independiente y hemos generado su Javadoc.
+
+### 1. Documentación de la API pública (Javadoc)
+Hemos generado el Javadoc de `PayClearUI` desde NetBeans y compila limpio (`0 errors`, `BUILD SUCCESSFUL`). Como el índice inicial salía vacío, añadimos un `package-info.java` en cada paquete para que quede bien explicado desde la portada:
+- `com.payclear.ui.components`: toda la documentación de `ExpenseCardPanel` (constructores, propiedades, estados y métodos públicos).
+- `com.payclear.ui.events`: la interfaz `ExpenseCardListener` con los eventos que dispara la tarjeta hacia el controlador.
+![Documentación Javadoc de PayClearUI](img/Javadoc_PayClearUI.png)
+
+### 2. Compilación y comprobación de `PayClearUI.jar`
+El componente se ha compilado en `PayClearUI/dist/PayClearUI.jar` y se ha copiado a `PayClear/lib/PayClearUI.jar` usando ruta relativa para que el proyecto principal no dé problemas al clonarlo en otro equipo.
+
+Para asegurarnos de que el `.jar` lleva solo lo que toca y no mete basura de los tests, hemos revisado su contenido con `jar tf dist\PayClearUI.jar`:
+- El manifiesto (`META-INF/MANIFEST.MF`).
+- Las clases compiladas de la API (`ExpenseCardPanel.class` y `ExpenseCardListener.class`).
+- Las clases internas (`ExpenseCardPanel$1.class` a `$4.class` y `ExpenseCardPanel$IconoCategoria.class`), donde van dibujados los iconos por código sin depender de imágenes externas ni arrastrar nada de JUnit.
+
+
+![Verificación del contenido de PayClearUI.jar](img/JAR_PayClearUI.png)
+
+### 3. Release v1.0.0
+Para no llenar el repositorio de archivos HTML generados, hemos subido tanto el `PayClearUI.jar` como el Javadoc a una release en GitHub:
+
+- **GitHub Release (`v1.0.0`):** [https://github.com/jesuscabeza25-lab/PayClear-PI/releases/tag/v1.0.0](https://github.com/jesuscabeza25-lab/PayClear-PI/releases/tag/v1.0.0)
+---
+
+## Referencias
+ 
+[1] Campus Cámara Comercio Sevilla, "Statement of Work. Sprint 3, Proyecto Intermodular (Anexo II)," 2.º DAM, Sevilla, España, 2026.
+ 
+[2] W. J. Acosta Lugo, "Arquitectura y creación de componentes visuales reutilizables bajo el estándar JavaBeans," artículo de Desarrollo de Interfaces, Campus Cámara Comercio Sevilla, Sevilla, España, 2026.
+ 
+[3] Oracle, "Properties," *The Java Tutorials: JavaBeans*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/javabeans/writing/properties.html (accedido: 29 nov. 2026).
+
+[4] Oracle, "Performing Custom Painting," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/painting/ (accedido: 29 nov. 2026).
+
+[5] Oracle, "How to Write a Mouse Listener," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/events/mouselistener.html (accedido: 29 nov. 2026).
+ 
+[6] Oracle, "How to Write a Key Listener," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/events/keylistener.html (accedido: 29 nov. 2026).
+ 
+[7] Oracle, "How to Write an Action Listener," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/events/actionlistener.html (accedido: 29 nov. 2026).
+ 
+[8] Oracle, "How to Use BoxLayout," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/layout/box.html (accedido: 29 nov. 2026).
+
+[9] Oracle, "How to Make Dialogs," *The Java Tutorials: Creating a GUI With Swing*. [En línea]. Disponible en: https://docs.oracle.com/javase/tutorial/uiswing/components/dialog.html (accedido: 29 nov. 2026).
