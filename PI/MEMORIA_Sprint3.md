@@ -242,6 +242,9 @@ Lo he probado con el ratón y con el teclado:
 - Crear la rama feature/T3.3-event-listener desde develop, subir el código y abrir el Pull Request para que lo revise un compañero.
 - Las pruebas automáticas de los eventos con JUnit van en la T-3.5.
 - Meter la tarjeta en la aplicación y conectar el listener con el controlador de verdad es la T-3.6.
+
+---
+
 ## T-3.4. Configuración de adaptadores y enlace con la capa de persistencia
 
 - **Responsable:** Guillermo Eugui Sánchez (Backend & Data Integration Lead)
@@ -278,9 +281,8 @@ Para no atar la aplicación a un único sistema de almacenamiento, se ha separad
 
 - **`RepositorioPayClear`:** interfaz con los métodos `cargarGrupos()` y `guardarGrupos(List<Grupo>)`.
 - **`RepositorioLocal`:** implementación que serializa y deserializa la lista de grupos usando `ObjectOutputStream` y `ObjectInputStream` en `~/.payclear/datos.dat` (o en la ruta que se le pase por constructor para pruebas). Ambos métodos están marcados como `synchronized` para evitar lecturas o escrituras simultáneas sobre el mismo archivo.
+  
 ---
-
-
 
 
 ### 4. Ejecución asíncrona y mitigación del riesgo R-02 (`com.payclear.servicio`)
@@ -314,13 +316,6 @@ Cargado OK en UI Thread (debe ser true): true
 Para comprobar que `ExpenseCardPanel` no falla antes de meterlo en las pantallas principales, hemos montado 6 pruebas automáticas con **JUnit 5** en `PayClearUI/test/com/payclear/ui/components/ExpenseCardPanelTest.java`.
 
 ### Configuración (JUnit 5 + modo *headless*)
-
-
-
-
-
-
-
 
 - **Librería en local:** metimos `junit-platform-console-standalone-1.14.4.jar` en `PayClearUI/lib/` con ruta relativa para que funcione al clonar el repo sin tocar nada.
 - **Modo *headless*:** configuramos `PayClearUI/build.xml` para lanzar `ConsoleLauncher` con `-Djava.awt.headless=true`. Así pasan todos los tests sin abrir ventanas y queda listo para CI.
@@ -385,14 +380,9 @@ El riesgo R-05 del SOW [1] habla de los conflictos en los ficheros de interfaz d
 Lo he probado abriendo VistaHistorial: salen las tres tarjetas y, al saldar, seleccionar, editar y eliminar, se actualizan la tarjeta y los textos de arriba.
 
 
-
-
-
 ![VistaHistorial con las tarjetas ExpenseCardPanel funcionando](img/T-3.6_historial_tarjetas.png)
 
 ### Lo que falta
-
-
 
 
 - Los gastos todavía no se guardan en disco. La persistencia de la T-3.4 trabaja con Grupo y Gasto, así que para guardar las tarjetas habría que meter los Expense en el Grupo o pasar de Expense a Gasto.
