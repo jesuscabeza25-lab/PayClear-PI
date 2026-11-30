@@ -8,9 +8,9 @@ COEVALUACIÓN SPRINT 3:
 
 | Integrante | Nota (%) |
 | :--- | :--- |
-| Guillermo Eugui | % |
-| Jesús Cabeza | % | 
-| JoseLuís Segura | % |
+| Guillermo Eugui | 95% |
+| Jesús Cabeza | 95% | 
+| JoseLuís Segura | 85% |
 
 ---
 # Especificación del componente `ExpenseCardPanel` (Tarea T-3.1)
