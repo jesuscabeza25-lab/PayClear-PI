@@ -1,2 +1,4 @@
 **/build/
 **/nbproject/private/
+# Configuración local con datos privados
+.env
