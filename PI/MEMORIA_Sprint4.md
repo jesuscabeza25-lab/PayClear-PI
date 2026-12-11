@@ -93,10 +93,102 @@ Como PayClear trabaja en modo local y no conecta con servidores ni APIs externas
 
 ## Referencias
 
-- **Real Decreto 405/2023 (BOE):** Enseñanzas mínimas y marco curricular oficial del ciclo DAM (módulo 0492). https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-13221
-- **Documentación de Flutter en español:** Desarrollo multiplataforma, widgets adaptativos y herramientas de rendimiento. https://esflutter.dev/development/
-- **W3C WAI — WCAG 2 en español:** Resumen oficial de las pautas de accesibilidad (perceptible, operable, comprensible y robusto). https://www.w3.org/WAI/standards-guidelines/wcag/glance/es
-- **Dribba (2026) — Accesibilidad en Flutter:** Guía técnica actualizada sobre el árbol `Semantics`, lectores de pantalla y cumplimiento WCAG 2.1 AA / EN 301 549. https://dribba.com/blog/accesibilidad-flutter-guia-tecnica-semantics-lectores-pantalla-wcag-2026
-- **AEPD (2026) — Protección de datos por defecto:** Guía oficial de la Agencia Española de Protección de Datos sobre minimización de datos desde el diseño (RGPD). https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/medidas-de-cumplimiento/proteccion-de-datos-por-defecto
-- **OWASP Developer Guide (español):** Buenas prácticas de desarrollo seguro desde la fase de requisitos y diseño en aplicaciones. https://devguide.owasp.org/es/02-foundations/02-secure-development/
-- **INCIBE — Contraseñas seguras:** Recomendaciones oficiales de gestión y almacenamiento protegido de credenciales. https://www.incibe.es/ciudadania/tematicas/contrasenas-seguras
+- World Wide Web Consortium (W3C), "WCAG 2 de un vistazo," Web Accessibility Initiative (WAI). Disponible en:
+[https://www.w3.org/WAI/standards-guidelines/wcag/glance/es](https://www.w3.org/WAI/standards-guidelines/wcag/glance/es).
+
+- Dribba, "Accesibilidad en Flutter: guía técnica sobre Semantics, lectores de pantalla y cumplimiento WCAG (2026)," Blog de Dribba, 2026. Disponible en: 
+[https://dribba.com/blog/accesibilidad-flutter-guia-tecnica-semantics-lectores-pantalla-wcag-2026](https://dribba.com/blog/accesibilidad-flutter-guia-tecnica-semantics-lectores-pantalla-wcag-2026).
+
+- Agencia Española de Protección de Datos (AEPD), "Protección de datos por defecto," 2026. Disponible en: 
+[https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/medidas-de-cumplimiento/proteccion-de-datos-por-defecto](https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/medidas-de-cumplimiento/proteccion-de-datos-por-defecto).
+
+- OWASP Foundation, "Desarrollo Seguro," OWASP Developer Guide. Disponible en:
+[https://devguide.owasp.org/es/02-foundations/02-secure-development/](https://devguide.owasp.org/es/02-foundations/02-secure-development/).
+
+- Instituto Nacional de Ciberseguridad (INCIBE), "Contraseñas seguras." Disponible en: 
+[https://www.incibe.es/ciudadania/tematicas/contrasenas-seguras](https://www.incibe.es/ciudadania/tematicas/contrasenas-seguras).
+
+## 4.4. Historias de usuario (INVEST + Gherkin)
+
+Las siguientes diez historias traducen los Requisitos Funcionales (`RF-01` a `RF-10`) desde el punto de vista de quien usa **PayClear**, sin detalles internos de implementación. Todas cumplen los criterios **INVEST** (independientes, negociables, valiosas, estimables, pequeñas y comprobables) e incluyen criterios de aceptación en formato Gherkin.
+
+### HU-01: Bloqueo de acceso con PIN o contraseña
+Como usuario local (`USR-01`), quiero proteger la aplicación con un PIN o clave en mi dispositivo para que nadie consulte las cuentas de mis grupos sin permiso.
+
+- **Escenario 1 (Camino feliz):** Dado que tengo una clave configurada y la aplicación pide acceso, cuando escribo mi PIN correcto y pulso entrar, entonces se desbloquea y muestra mis grupos.
+- **Escenario 2 (Error / Borde):** Dado que estoy en la pantalla de acceso, cuando introduzco una contraseña incorrecta o intento crear una de menos de 4 caracteres, entonces la aplicación mantiene el bloqueo y me avisa del fallo.
+- **Requisitos:** `RF-01`, `RN-01`, `RNF-02`.
+
+### HU-02: Crear y cerrar grupos independientes
+Como miembro (`USR-02`) o administrador (`USR-03`), quiero crear un grupo separado para cada piso, cena o viaje para no mezclar gastos ni saldos.
+
+- **Escenario 1 (Camino feliz):** Dado que estoy en la pantalla principal, cuando creo el grupo "Piso Nervión", entonces aparece en mi listado como activo.
+- **Escenario 2 (Error / Borde):** Dado que dejo el nombre vacío al crear un grupo, o intento cerrar uno donde todavía quedan deudas sin saldar, cuando confirmo, entonces la aplicación frena la acción y me explica el motivo.
+- **Requisitos:** `RF-02`, `RN-02`, `RNF-01`.
+
+### HU-03: Gestionar participantes por alias
+Como miembro (`USR-02`), quiero apuntar a mis compañeros solo con un apodo para empezar a dividir gastos rápido y sin registros previos.
+
+- **Escenario 1 (Camino feliz):** Dado que estoy dentro de un grupo activo, cuando añado el alias "Luis", entonces aparece en la lista de miembros con saldo inicial de 0,00 €.
+- **Escenario 2 (Error / Borde):** Dado que intento guardar un alias vacío o repetido en el mismo grupo, o quiero dar de baja a alguien que ya tiene gastos anteriores, cuando confirmo, entonces la aplicación rechaza vacíos o duplicados y, en caso de baja, oculta al miembro para nuevos gastos sin borrar su historial.
+- **Requisitos:** `RF-03`, `RN-03`, `RNF-01`.
+
+### HU-04: Registrar gastos a partes iguales
+Como miembro (`USR-02`), quiero apuntar un gasto dividido a partes iguales para repartir compras cotidianas sin sacar la calculadora.
+
+- **Escenario 1 (Camino feliz):** Dado que el grupo tiene 3 miembros activos, cuando registro "Compra súper" de 10,00 € en categoría Comida a partes iguales, entonces el total se reparte al céntimo (3,34 €, 3,33 € y 3,33 €) y los balances se actualizan al momento.
+- **Escenario 2 (Error / Borde):** Dado que estoy rellenando un gasto, cuando pongo un importe de 0,00 € o negativo, o dejo el concepto vacío, entonces la aplicación señala el error y no guarda el movimiento.
+- **Requisitos:** `RF-04`, `RN-04`, `RN-05`, `RN-06`, `RNF-01`.
+
+### HU-05: Repartir un gasto con importes personalizados
+Como miembro (`USR-02`), quiero escribir cuánto corresponde a cada persona dentro de un mismo gasto para cuadrar cenas o tickets desiguales.
+
+- **Escenario 1 (Camino feliz):** Dado que apunto una cena de 30,00 € en reparto manual, cuando asigno 18,50 € a una persona y 11,50 € a otra, entonces el importe restante marca 0,00 € y puedo guardar el gasto.
+- **Escenario 2 (Error / Borde):** Dado que el ticket suma 30,00 € y las cantidades asignadas suman 29,99 €, cuando intento guardar, entonces el botón sigue bloqueado y un aviso indica que falta 0,01 € por cuadrar.
+- **Requisitos:** `RF-05`, `RN-04`, `RN-05`, `RNF-03`.
+
+### HU-06: Consultar balances y filtrar el historial
+Como usuario local (`USR-01`), quiero ver el saldo de cada miembro y filtrar los gastos para revisar rápido quién debe o recibe dinero.
+
+- **Escenario 1 (Camino feliz):** Dado que el grupo tiene gastos en varias categorías y estados, cuando filtro por Comida y Pendiente, entonces solo aparecen esos movimientos y cada saldo muestra signo, color y etiqueta (*Acreedor*, *Deudor* o *Saldado*).
+- **Escenario 2 (Error / Borde):** Dado que elijo una combinación de filtros sin coincidencias, cuando se actualiza el listado, entonces se muestra un aviso claro de que no hay resultados junto a un botón para limpiar filtros.
+- **Requisitos:** `RF-06`, `RN-04`, `RNF-01`, `RNF-03`.
+
+### HU-07: Editar y eliminar gastos existentes
+Como miembro (`USR-02`), quiero modificar un gasto apuntado con error o eliminarlo tras confirmar para corregir despistes sin descuadrar las cuentas.
+
+- **Escenario 1 (Camino feliz):** Dado que abro un gasto de 20,00 € y cambio su importe a 24,00 €, cuando guardo los cambios, entonces las cuotas y los saldos del grupo se recalculan automáticamente.
+- **Escenario 2 (Error / Borde):** Dado que pulso eliminar en un gasto y aparece el aviso con "Cancelar" por defecto, cuando pulso "Cancelar", entonces el diálogo se cierra y tanto el gasto como los balances quedan intactos.
+- **Requisitos:** `RF-07`, `RN-05`, `RN-06`, `RNF-03`.
+
+### HU-08: Consultar el plan simplificado de pagos
+Como usuario local (`USR-01`), quiero ver el menor número posible de transferencias para saldar el grupo sin hacer pagos cruzados innecesarios.
+
+- **Escenario 1 (Camino feliz):** Dado que varios miembros tienen deudas cruzadas entre sí, cuando abro el plan de liquidación, entonces la aplicación muestra una lista directa de pagos (como máximo `n - 1` transferencias) que deja todas las cuentas a cero.
+- **Escenario 2 (Error / Borde):** Dado que todos los miembros del grupo ya tienen saldo 0,00 €, cuando entro en el plan de liquidación, entonces no aparece ninguna transferencia de 0 € y un mensaje confirma que las cuentas están al día.
+- **Requisitos:** `RF-08`, `RN-07`, `RNF-01`.
+
+### HU-09: Marcar deudas como saldadas o deshacer el pago
+Como miembro (`USR-02`), quiero marcar una transferencia como pagada cuando se liquida por Bizum o en mano, y revertirla si me equivoco, para saber qué queda pendiente.
+
+- **Escenario 1 (Camino feliz):** Dado que el plan indica que Luis debe 15,00 € a Ana, cuando marco ese pago como saldado, entonces desaparece de pendientes y los balances de ambos se actualizan en 15,00 €.
+- **Escenario 2 (Error / Borde):** Dado que marqué por error ese pago como saldado en un grupo activo, cuando pulso deshacer, entonces el pago vuelve a pendiente y los saldos regresan a su estado anterior.
+- **Requisitos:** `RF-09`, `RN-06`, `RN-07`, `RNF-01`.
+
+### HU-10: Exportar e importar copias de seguridad (JSON)
+Como administrador (`USR-03`) o miembro (`USR-02`), quiero guardar una copia de mis grupos en un archivo externo y restaurarla en otro dispositivo para no perder mi historial si cambio de móvil o PC.
+
+- **Escenario 1 (Camino feliz):** Dado que tengo grupos con gastos y liquidaciones, cuando exporto la copia de seguridad en JSON y la importo en otro dispositivo, entonces se restauran todos los datos con los mismos saldos al céntimo y sin incluir mi PIN ni clave de acceso.
+- **Escenario 2 (Error / Borde):** Dado que selecciono un archivo dañado o con importes que no cuadran, cuando intento importarlo, entonces la aplicación rechaza el archivo con un mensaje claro y mantiene mis datos actuales sin cambios.
+- **Requisitos:** `RF-10`, `RN-05`, `RN-08`, `RNF-02`, `RNF-04`.
+
+## Fuentes Utilizadas:
+
+* Atlassian, “User Stories With Examples and a Template | Atlassian,” Atlassian.
+[https://www.atlassian.com/es/agile/project-management/user-stories](https://www.atlassian.com/es/agile/project-management/user-stories)
+
+* “Criterios de aceptación,” Scrum Manager BoK.
+[https://www.scrummanager.com/bok/index.php?title=Criterios_de_aceptaci%C3%B3n](https://www.scrummanager.com/bok/index.php?title=Criterios_de_aceptaci%C3%B3n)
+
+* F. Rhaiel, “Historias de usuario y criterios de aceptación: guía | Coderhouse.”
+[https://www.coderhouse.com/es/coderlibrary/como-escribir-historias-de-usuario-criterios-de-aceptacion](https://www.coderhouse.com/es/coderlibrary/como-escribir-historias-de-usuario-criterios-de-aceptacion)
