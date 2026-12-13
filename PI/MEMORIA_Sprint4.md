@@ -192,3 +192,74 @@ Como administrador (`USR-03`) o miembro (`USR-02`), quiero guardar una copia de 
 
 * F. Rhaiel, “Historias de usuario y criterios de aceptación: guía | Coderhouse.”
 [https://www.coderhouse.com/es/coderlibrary/como-escribir-historias-de-usuario-criterios-de-aceptacion](https://www.coderhouse.com/es/coderlibrary/como-escribir-historias-de-usuario-criterios-de-aceptacion)
+
+---
+
+## 4.5. Arquitectura del sistema
+
+### 4.1.1 Visión general
+
+La nueva versión de **PayClear** se construye como una aplicación de escritorio y móvil con una sola base de código en **Flutter (Dart)** orientada a **Android y Windows**. Todo el funcionamiento es local (*offline-first*), sin servidores remotos ni cuentas en la nube, lo que mantiene los datos financieros únicamente en el dispositivo del usuario.
+
+La aplicación se divide en cuatro planos principales:
+
+- **Presentación (Flutter Android y Windows):** pantallas adaptativas construidas con widgets reutilizables. En móvil prioriza navegación vertical y entrada táctil rápida; en Windows aprovecha el mayor ancho para mostrar listados y balances en paralelo.
+- **Aplicación y lógica de negocio (Dart puro):** agrupa las validaciones de formularios, los cálculos monetarios exactos en céntimos enteros, la exportación/importación en JSON y el algoritmo voraz que minimiza las transferencias de liquidación.
+- **Persistencia relacional (SQLite):** almacena grupos, participantes, gastos, cuotas y liquidaciones en una base de datos local mediante `sqflite` en Android y `sqflite_common_ffi` en Windows. El hash del PIN de acceso se guarda aparte en la bóveda segura del sistema operativo (`flutter_secure_storage`).
+- **Entorno de despliegue:** empaquetado nativo independiente por plataforma (`.apk` en Android y ejecutable `.exe` en Windows) sin requerir instalación de gestores de base de datos externos.
+
+Con este diseño cerramos dos deudas técnicas arrastradas del Sprint 3:
+
+1. **Unificación del modelo de gasto:** desaparece la duplicidad entre `Gasto` y `Expense` en favor de una única entidad de dominio `Gasto` (con importes en céntimos enteros) y su relación con `CuotaGasto`.
+2. **Sustitución de `datos.dat` por SQLite:** se abandona el archivo binario monolítico y se pasa a un esquema relacional con claves foráneas, borrado lógico de participantes con historial y transacciones atómicas para no dejar saldos a medias si ocurre un fallo.
+
+#### Diagramas C4
+
+*  **Nivel 1 (Contexto):** 
+
+![Diagrama C4 Nivel 1: Contexto](img/c4-nivel1-contexto.png)
+
+---
+
+
+*  **Nivel 2 (Contenedores):** 
+
+![Diagrama C4 Nivel 2: Contenedores](img/c4-nivel2-contenedores.png)
+
+---
+
+### 4.5.2 Patrón arquitectónico
+
+Se adopta una **arquitectura por capas desacoplada** con flujo unidireccional de dependencias:
+
+`UI (Widgets) -> Gestión de estado / Controladores -> Servicios de dominio (Algoritmo Voraz) -> Repositorios -> Base de datos relacional (SQLite)`
+
+Las capas superiores solo conocen la capa inmediatamente inferior y el núcleo de negocio (`models` y `services`) no depende ni de widgets de Flutter ni del motor SQLite.
+
+Elegimos este patrón frente a alternativas más pesadas (como una *Clean Architecture* completa con decenas de *use cases* y *mappers* intermedios) por tres motivos prácticos ligados a nuestro equipo de 3 personas y la entrega antes de febrero:
+
+- **Trabajo en paralelo sin conflictos:** cada miembro puede avanzar en una capa distinta (interfaz en `ui/`, lógica y tests en `services/`, consultas en `repositories/` y `data/`) sin pisarse los mismos archivos.
+- **Pruebas unitarias rápidas:** al aislar el cálculo en céntimos y el algoritmo voraz en Dart puro, se prueban con `flutter test` en segundos sin levantar emuladores ni base de datos.
+- **Portabilidad entre Android y Windows:** las diferencias de arranque de SQLite o selección de archivos quedan encapsuladas en las capas de infraestructura sin afectar a las pantallas ni a las reglas de negocio.
+
+---
+
+### 4.5.3 Componentes y módulos
+
+| Módulo lógico | Responsabilidad única | Dependencias internas | Carpeta en el proyecto |
+| :--- | :--- | :--- | :--- |
+| **Presentación (UI)** | Pintar pantallas adaptativas, formularios, tarjetas y diálogos accesibles sin lógica de cálculo. | Controladores, Modelos | `lib/ui/` (`screens/`, `widgets/`) |
+| **Controladores / Estado** | Recibir acciones del usuario, gestionar estados de carga/error y notificar cambios a la interfaz. | Servicios, Modelos | `lib/controllers/` |
+| **Servicios de dominio** | Aplicar reglas de negocio, reparto exacto en céntimos, algoritmo voraz de liquidación y validación/exportación JSON. | Repositorios, Modelos, Seguridad | `lib/services/` |
+| **Modelos de dominio** | Definir las entidades inmutables unificadas (`Grupo`, `Participante`, `Gasto`, `CuotaGasto`, `Liquidacion`). | Ninguna | `lib/models/` |
+| **Repositorios** | Traducir operaciones de negocio a consultas SQL parametrizadas y transacciones atómicas. | Base de datos, Modelos | `lib/repositories/` |
+| **Persistencia (SQLite)** | Inicializar el motor (`sqflite` / `sqflite_common_ffi`), crear tablas, índices y migraciones de esquema. | Ninguna | `lib/data/` |
+| **Seguridad local** | Hashear y verificar el PIN de la bóveda contra el almacenamiento seguro del sistema operativo. | Ninguna | `lib/security/` |
+
+## Fuentes Utilizadas:
+
+Paradigma Digital, "Diseño de soluciones de arquitectura: anatomía del modelo de solución," *Paradigma Digital*. Disponible en: https://www.paradigmadigital.com/dev/diseno-soluciones-arquitectura-anatomia-modelo-solucion/
+
+Miro, "¿Qué es el modelo C4?," *Miro*. Disponible en: https://miro.com/es/diagrama/que-es-modelo-c4/
+
+Archyl, "Guía completa del Diagrama de Contenedores C4," *Archyl*.  Disponible en: https://www.archyl.com/es/blog/c4-container-diagram-guide
