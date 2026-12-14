@@ -73,6 +73,7 @@ Como PayClear trabaja en modo local y no conecta con servidores ni APIs externas
 
 ---
 
+
 ## 4.4. Historias de usuario (INVEST + Gherkin)
 
 Las siguientes diez historias traducen los Requisitos Funcionales (`RF-01` a `RF-10`) desde el punto de vista de quien usa **PayClear**, sin detalles internos de implementación. Los perfiles indicados (`USR-01` a `USR-03`) corresponden a los niveles funcionales de uso en local definidos en el apartado `1.1`, sin cuentas remotas ni inicio de sesión independiente. Todas las historias cumplen los criterios **INVEST** (independientes, negociables, valiosas, estimables, pequeñas y comprobables) e incluyen criterios de aceptación en formato Gherkin.
