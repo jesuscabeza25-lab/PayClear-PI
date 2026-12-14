@@ -14,131 +14,141 @@
 ---
  
 # 1. ANÁLISIS DE REQUISITOS
- 
-En esta fase pasamos PayClear a una app multiplataforma en **Flutter (Android y Windows)** con base de datos local **SQLite**. Mantenemos la idea base de los sprints anteriores: que funcione 100 % sin internet, sin pedir correo electrónico [1] y sin límites diarios de gastos.
- 
+
+En esta fase pasamos PayClear a una app multiplataforma en **Flutter (Android y Windows)** con base de datos local **SQLite 3**. Mantenemos la idea base de los sprints anteriores: que funcione 100 % sin internet, sin registro ni correo electrónico obligatorio y sin límites diarios de gastos.
+
 ## 1.1. Identificación de usuarios y perfiles
- 
-Como PayClear trabaja en modo local y no conecta con servidores ni APIs externas, no incluimos actores de sistema (`SYS-01`). Todo gira en torno a tres perfiles humanos que cubren desde quien solo entra a mirar cuentas hasta quien administra varios grupos:
- 
+
+Como PayClear trabaja en modo local y no conecta con servidores ni APIs externas, no incluimos actores de sistema (`SYS-01`). Los tres perfiles humanos siguientes representan **niveles funcionales de uso en local** sobre el mismo dispositivo (no cuentas remotas ni un sistema RBAC con inicio de sesión independiente, ya que el acceso se protege con un único PIN local):
+
 | ID Perfil | Nombre del Perfil / Actor | Tipo | Descripción y Objetivos Principales | Nivel de Privilegios / Alcance |
 | :--- | :--- | :--- | :--- | :--- |
 | **USR-01** | Invitado / Usuario local | Humano | Desbloquea la bóveda local para consultar saldos, filtrar el historial de gastos y ver qué pagos toca hacer. | Solo lectura de grupos, historial y plan de liquidación; acceso y bloqueo de bóveda. |
 | **USR-02** | Miembro de grupo (Tesorero) | Humano | Crea grupos de piso o viaje, añade gente por alias, apunta gastos en segundos, reparte tickets y marca deudas como pagadas. | Lectura y escritura sobre grupos, participantes, gastos y liquidaciones. |
 | **USR-03** | Administrador / Gestor marca blanca | Humano | Lleva varios grupos a la vez, archiva los que ya están a cero, revisa históricos y mueve copias de seguridad entre equipos. | Control total en local: CRUD completo, cierre de grupos, backups JSON y ajuste de clave. |
- 
+
+---
+
 ## 1.2. Requisitos funcionales
- 
+
 | ID | Módulo / Área | Descripción del Requisito Funcional | Perfil(es) | Criterio de Verificación |
 | :--- | :--- | :--- | :--- | :--- |
-| **RF-01** | Acceso | Configurar, cambiar y comprobar un PIN o contraseña local para abrir o bloquear la bóveda sin pedir email. | USR-01, USR-02, USR-03 | La clave se guarda hasheada en local y al bloquear no quedan datos accesibles. |
-| **RF-02** | Grupos | Crear, listar, abrir, renombrar y cerrar grupos de gastos sin tope de cantidad. | USR-02, USR-03 | El grupo se guarda en SQLite y aparece en el listado en menos de 1 segundo. |
+| **RF-01** | Acceso | Configurar, cambiar y comprobar un PIN o contraseña local para abrir o bloquear la bóveda sin exigir email. | USR-01, USR-02, USR-03 | La clave se guarda hasheada en local (`flutter_secure_storage`) y al bloquear no quedan datos accesibles. |
+| **RF-02** | Grupos | Crear, listar, abrir, renombrar y cerrar grupos de gastos sin tope de cantidad. | USR-02, USR-03 | El grupo se guarda en SQLite 3 y aparece en el listado en menos de 1 segundo. |
 | **RF-03** | Participantes | Añadir, editar y dar de baja lógica a personas dentro de un grupo usando solo un alias. | USR-02, USR-03 | El participante arranca en 0,00 € y se bloquean alias repetidos en el mismo grupo. |
-| **RF-04** | Gastos | Registrar gastos sin límite diario indicando concepto, importe en euros, pagador, fecha, categoría y reparto a partes iguales. | USR-02, USR-03 | Se guardan el gasto y sus cuotas en SQLite y se actualizan los saldos al momento. |
+| **RF-04** | Gastos | Registrar gastos sin límite diario indicando concepto, importe en euros, pagador, fecha, categoría y reparto a partes iguales. | USR-02, USR-03 | Se guardan el gasto y sus cuotas en SQLite 3 y se actualizan los saldos al momento. |
 | **RF-05** | Reparto | Dividir un gasto con importes manuales por persona usando una calculadora rápida dentro del formulario. | USR-02, USR-03 | El botón de guardar sigue bloqueado hasta que la suma de cuotas cuadra con el ticket. |
 | **RF-06** | Balances | Mostrar cada saldo con color, signo y texto (*Acreedor*, *Deudor* o *Saldado*) y filtrar el historial por persona, categoría o estado. | USR-01, USR-02, USR-03 | El listado filtra al instante y enseña un aviso con botón de reinicio si no hay resultados. |
 | **RF-07** | Gastos | Editar cualquier campo de un gasto o borrarlo tras una ventana de confirmación. | USR-02, USR-03 | Los cambios recalculan los saldos y al cancelar el borrado no se toca nada en BD. |
-| **RF-08** | Liquidación | Calcular el plan mínimo de pagos entre compañeros mediante un algoritmo voraz. | USR-01, USR-02, USR-03 | Muestra transferencias claras ("X paga Y € a Z") sin superar n - 1 movimientos. |
+| **RF-08** | Liquidación | Calcular el plan mínimo de pagos entre compañeros mediante un algoritmo voraz. | USR-01, USR-02, USR-03 | Muestra transferencias claras ("X paga Y € a Z") sin superar `n - 1` movimientos. |
 | **RF-09** | Liquidación | Marcar una deuda o gasto como *Saldado* y permitir volver a *Pendiente* si hubo un error. | USR-02, USR-03 | El pago queda guardado en BD y el saldo neto de los implicados se actualiza al instante. |
 | **RF-10** | Backups | Exportar grupos completos a un archivo `.json` UTF-8 e importarlos en el mismo u otro dispositivo. | USR-02, USR-03 | Al importar un JSON válido se restauran exactamente los mismos saldos; si viene corrupto, se rechaza. |
- 
+
+---
+
 ## 1.3. Requisitos no funcionales
- 
+
 | ID | Categoría | Descripción del Requisito No Funcional | Métrica / Umbral Objetivo | Método de Comprobación |
 | :--- | :--- | :--- | :--- | :--- |
 | **RNF-01** | Rendimiento | La app en Flutter debe arrancar rápido, moverse fluida al hacer scroll y calcular saldos sin trabar la pantalla. | Arranque <= 2 s; 60 fps constantes (<= 16,6 ms/frame); consultas SQLite < 200 ms. | Flutter DevTools (modo Profile) y tiempos de consulta con 1.000 gastos. |
-| **RNF-02** | Seguridad | Funcionamiento 100 % offline, claves hasheadas con salt en almacén seguro y consultas SQL parametrizadas [2]. | Hash Argon2id o PBKDF2 con salt; 0 secretos en el `.db` ni en backups JSON. | Revisión de código, inspección del fichero SQLite y del JSON exportado. |
-| **RNF-03** | Usabilidad y Accesibilidad | Interfaz clara y usable para todo el mundo, sin depender solo del color y compatible con lectores de pantalla [3], [4]. | WCAG 2.1 AA; contraste >= 4.5:1; botones >= 48x48 dp; texto escalable al 200 %. | Pruebas con TalkBack (Android), NVDA y teclado (Windows) y medidor de contraste. |
+| **RNF-02** | Seguridad | Funcionamiento 100 % offline, claves hasheadas con salt en almacén seguro y consultas SQL parametrizadas. | Hash Argon2id o PBKDF2 con salt; 0 secretos en el `.db` ni en backups JSON. | Revisión de código, inspección del fichero SQLite y del JSON exportado. |
+| **RNF-03** | Usabilidad y Accesibilidad | Interfaz clara y usable para todo el mundo, sin depender solo del color y compatible con lectores de pantalla. | WCAG 2.1 AA; contraste >= 4.5:1; botones >= 48x48 dp; texto escalable al 200 %. | Pruebas con TalkBack (Android), NVDA y teclado (Windows) y medidor de contraste. |
 | **RNF-04** | Compatibilidad | Una sola base de código Flutter adaptada a pantalla de móvil y de ordenador, sin rutas locales fijas. | Android 10 (API 29) o superior y Windows 10/11 (64 bits). | Compilación y prueba manual en móvil/emulador Android y dos PCs Windows. |
 | **RNF-05** | Mantenibilidad | Código ordenado en capas, modelo de gasto unificado (sin duplicados del Sprint 3) y cambios siempre revisados. | 100 % de cambios por Pull Request a `develop`; 0 errores en `flutter analyze`. | Historial de PRs en GitHub, `flutter analyze` y tests unitarios (`flutter test`). |
- 
+
+---
+
 ## 1.4. Reglas de negocio
- 
+
 | ID | Nombre de la Regla | Descripción Exacta de la Restricción / Política | Requisitos Asociados |
 | :--- | :--- | :--- | :--- |
-| **RN-01** | Clave de bóveda local | El PIN o contraseña debe tener al menos 4 caracteres y nunca se guarda ni exporta en texto plano [5]. | RF-01 |
-| **RN-02** | Grupos únicos y cierre bloqueado | No puede haber dos grupos activos con el mismo nombre y no se puede cerrar un grupo si alguien sigue debiendo o cobrando al menos 0,01 €. | RF-02 |
-| **RN-03** | Alias únicos y borrado lógico | No se repiten alias activos dentro de un grupo. Si una persona ya tiene gastos o pagos, no se borra de la tabla: se desactiva (`activo = false`) para conservar el historial. | RF-03 |
-| **RN-04** | Cálculo exacto en céntimos | Todo va en euros y se guarda en céntimos enteros (`INTEGER`) para evitar fallos de decimales. El importe debe ser > 0, el concepto no puede ir vacío y la categoría sale de una lista cerrada (`GENERAL`, `COMIDA`, `TRANSPORTE`, `CASA`, `OCIO`). | RF-04, RF-06 |
-| **RN-05** | Cuadre del ticket y céntimo sobrante | La suma de las cuotas siempre tiene que ser igual al total del gasto. Si un reparto igual no da exacto (ej. 10 € entre 3), los céntimos sobrantes se reparten de uno en uno siguiendo un orden fijo (empezando por el pagador si entra en el reparto). | RF-04, RF-05 |
-| **RN-06** | Cambios en bloque y confirmación | Crear, editar o borrar un gasto y sus cuotas va en una misma transacción SQLite: si algo falla, se deshace todo. Antes de borrar siempre sale un aviso con *Cancelar* marcado por defecto. | RF-04, RF-07 |
+| **RN-01** | Clave de bóveda local | El PIN o contraseña debe tener al menos 4 caracteres y nunca se guarda ni exporta en texto plano. | RF-01 |
+| **RN-02** | Grupos únicos y cierre bloqueado | No puede haber dos grupos activos con el mismo nombre y no se puede cerrar un grupo (`activo = 0`) si alguien sigue debiendo o cobrando al menos 0,01 €. | RF-02 |
+| **RN-03** | Alias únicos y borrado lógico | No se repiten alias activos dentro de un grupo. Si una persona ya tiene gastos o pagos, no se borra de la tabla: se desactiva (`activo = 0`) para conservar el historial. | RF-03 |
+| **RN-04** | Cálculo exacto en céntimos | Todo va en euros y se guarda en céntimos enteros (`INTEGER`) para evitar fallos de decimales. El importe debe ser > 0, el concepto no puede ir vacío y la categoría sale de una lista cerrada (`ALIMENTACION`, `TRANSPORTE`, `ALOJAMIENTO`, `OCIO`, `SUMINISTROS`, `GENERAL`). | RF-04, RF-05, RF-06 |
+| **RN-05** | Cuadre del ticket y céntimo sobrante | La suma de las cuotas siempre tiene que ser igual al total del gasto. Si un reparto igual no da exacto (ej. 10 € entre 3), los céntimos sobrantes se reparten de uno en uno siguiendo un orden fijo (empezando por el pagador si entra en el reparto). | RF-04, RF-05, RF-07, RF-10 |
+| **RN-06** | Cambios en bloque y confirmación | Crear, editar o borrar un gasto con sus cuotas, así como registrar o deshacer una liquidación, va en una misma transacción SQLite: si algo falla, se deshace todo. Antes de borrar siempre sale un aviso con *Cancelar* marcado por defecto. | RF-04, RF-07, RF-09 |
 | **RN-07** | Balance a cero y límite de pagos | La suma de todos los saldos del grupo siempre da 0,00 €. El algoritmo voraz nunca devuelve más de `n - 1` transferencias ni pagos de 0 €. | RF-08, RF-09 |
 | **RN-08** | Validación previa del JSON | Los backups nunca llevan la clave de la bóveda. Antes de importar un `.json`, se comprueba que tenga el formato correcto y que los gastos cuadren; si hay un error, se cancela sin tocar la BD. | RF-10 |
- 
-## 1.5. Historias de usuario (INVEST + Gherkin)
- 
-Las siguientes diez historias traducen los Requisitos Funcionales (`RF-01` a `RF-10`) desde el punto de vista de quien usa **PayClear**, sin detalles internos de implementación. Todas cumplen los criterios **INVEST** (independientes, negociables, valiosas, estimables, pequeñas y comprobables) [6], [8] e incluyen criterios de aceptación en formato Gherkin [7].
- 
+
+---
+
+## 4.4. Historias de usuario (INVEST + Gherkin)
+
+Las siguientes diez historias traducen los Requisitos Funcionales (`RF-01` a `RF-10`) desde el punto de vista de quien usa **PayClear**, sin detalles internos de implementación. Los perfiles indicados (`USR-01` a `USR-03`) corresponden a los niveles funcionales de uso en local definidos en el apartado `1.1`, sin cuentas remotas ni inicio de sesión independiente. Todas las historias cumplen los criterios **INVEST** (independientes, negociables, valiosas, estimables, pequeñas y comprobables) e incluyen criterios de aceptación en formato Gherkin.
+
 ### HU-01: Bloqueo de acceso con PIN o contraseña
-Como usuario local (`USR-01`), quiero proteger la aplicación con un PIN o clave en mi dispositivo para que nadie consulte las cuentas de mis grupos sin permiso.
- 
+Como usuario local (`USR-01` a `USR-03`), quiero proteger la aplicación con un PIN o clave en mi dispositivo para que nadie consulte las cuentas de mis grupos sin permiso.
+
 - **Escenario 1 (Camino feliz):** Dado que tengo una clave configurada y la aplicación pide acceso, cuando escribo mi PIN correcto y pulso entrar, entonces se desbloquea y muestra mis grupos.
 - **Escenario 2 (Error / Borde):** Dado que estoy en la pantalla de acceso, cuando introduzco una contraseña incorrecta o intento crear una de menos de 4 caracteres, entonces la aplicación mantiene el bloqueo y me avisa del fallo.
 - **Requisitos:** `RF-01`, `RN-01`, `RNF-02`.
- 
+
 ### HU-02: Crear y cerrar grupos independientes
 Como miembro (`USR-02`) o administrador (`USR-03`), quiero crear un grupo separado para cada piso, cena o viaje para no mezclar gastos ni saldos.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que estoy en la pantalla principal, cuando creo el grupo "Piso Nervión", entonces aparece en mi listado como activo.
 - **Escenario 2 (Error / Borde):** Dado que dejo el nombre vacío al crear un grupo, o intento cerrar uno donde todavía quedan deudas sin saldar, cuando confirmo, entonces la aplicación frena la acción y me explica el motivo.
 - **Requisitos:** `RF-02`, `RN-02`, `RNF-01`.
- 
+
 ### HU-03: Gestionar participantes por alias
 Como miembro (`USR-02`), quiero apuntar a mis compañeros solo con un apodo para empezar a dividir gastos rápido y sin registros previos.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que estoy dentro de un grupo activo, cuando añado el alias "Luis", entonces aparece en la lista de miembros con saldo inicial de 0,00 €.
 - **Escenario 2 (Error / Borde):** Dado que intento guardar un alias vacío o repetido en el mismo grupo, o quiero dar de baja a alguien que ya tiene gastos anteriores, cuando confirmo, entonces la aplicación rechaza vacíos o duplicados y, en caso de baja, oculta al miembro para nuevos gastos sin borrar su historial.
 - **Requisitos:** `RF-03`, `RN-03`, `RNF-01`.
- 
+
 ### HU-04: Registrar gastos a partes iguales
 Como miembro (`USR-02`), quiero apuntar un gasto dividido a partes iguales para repartir compras cotidianas sin sacar la calculadora.
- 
-- **Escenario 1 (Camino feliz):** Dado que el grupo tiene 3 miembros activos, cuando registro "Compra súper" de 10,00 € en categoría Comida a partes iguales, entonces el total se reparte al céntimo (3,34 €, 3,33 € y 3,33 €) y los balances se actualizan al momento.
+
+- **Escenario 1 (Camino feliz):** Dado que el grupo tiene 3 miembros activos, cuando registro "Compra súper" de 10,00 € en categoría *Alimentación* a partes iguales, entonces el total se reparte al céntimo (3,34 €, 3,33 € y 3,33 €) y los balances se actualizan al momento.
 - **Escenario 2 (Error / Borde):** Dado que estoy rellenando un gasto, cuando pongo un importe de 0,00 € o negativo, o dejo el concepto vacío, entonces la aplicación señala el error y no guarda el movimiento.
 - **Requisitos:** `RF-04`, `RN-04`, `RN-05`, `RN-06`, `RNF-01`.
- 
+
 ### HU-05: Repartir un gasto con importes personalizados
 Como miembro (`USR-02`), quiero escribir cuánto corresponde a cada persona dentro de un mismo gasto para cuadrar cenas o tickets desiguales.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que apunto una cena de 30,00 € en reparto manual, cuando asigno 18,50 € a una persona y 11,50 € a otra, entonces el importe restante marca 0,00 € y puedo guardar el gasto.
 - **Escenario 2 (Error / Borde):** Dado que el ticket suma 30,00 € y las cantidades asignadas suman 29,99 €, cuando intento guardar, entonces el botón sigue bloqueado y un aviso indica que falta 0,01 € por cuadrar.
 - **Requisitos:** `RF-05`, `RN-04`, `RN-05`, `RNF-03`.
- 
+
 ### HU-06: Consultar balances y filtrar el historial
 Como usuario local (`USR-01`), quiero ver el saldo de cada miembro y filtrar los gastos para revisar rápido quién debe o recibe dinero.
- 
-- **Escenario 1 (Camino feliz):** Dado que el grupo tiene gastos en varias categorías y estados, cuando filtro por Comida y Pendiente, entonces solo aparecen esos movimientos y cada saldo muestra signo, color y etiqueta (*Acreedor*, *Deudor* o *Saldado*).
+
+- **Escenario 1 (Camino feliz):** Dado que el grupo tiene gastos en varias categorías y estados, cuando filtro por *Alimentación* y *Pendiente*, entonces solo aparecen esos movimientos y cada saldo muestra signo, color y etiqueta (*Acreedor*, *Deudor* o *Saldado*).
 - **Escenario 2 (Error / Borde):** Dado que elijo una combinación de filtros sin coincidencias, cuando se actualiza el listado, entonces se muestra un aviso claro de que no hay resultados junto a un botón para limpiar filtros.
 - **Requisitos:** `RF-06`, `RN-04`, `RNF-01`, `RNF-03`.
- 
+
 ### HU-07: Editar y eliminar gastos existentes
 Como miembro (`USR-02`), quiero modificar un gasto apuntado con error o eliminarlo tras confirmar para corregir despistes sin descuadrar las cuentas.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que abro un gasto de 20,00 € y cambio su importe a 24,00 €, cuando guardo los cambios, entonces las cuotas y los saldos del grupo se recalculan automáticamente.
 - **Escenario 2 (Error / Borde):** Dado que pulso eliminar en un gasto y aparece el aviso con "Cancelar" por defecto, cuando pulso "Cancelar", entonces el diálogo se cierra y tanto el gasto como los balances quedan intactos.
 - **Requisitos:** `RF-07`, `RN-05`, `RN-06`, `RNF-03`.
- 
+
 ### HU-08: Consultar el plan simplificado de pagos
 Como usuario local (`USR-01`), quiero ver el menor número posible de transferencias para saldar el grupo sin hacer pagos cruzados innecesarios.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que varios miembros tienen deudas cruzadas entre sí, cuando abro el plan de liquidación, entonces la aplicación muestra una lista directa de pagos (como máximo `n - 1` transferencias) que deja todas las cuentas a cero.
 - **Escenario 2 (Error / Borde):** Dado que todos los miembros del grupo ya tienen saldo 0,00 €, cuando entro en el plan de liquidación, entonces no aparece ninguna transferencia de 0 € y un mensaje confirma que las cuentas están al día.
 - **Requisitos:** `RF-08`, `RN-07`, `RNF-01`.
- 
+
 ### HU-09: Marcar deudas como saldadas o deshacer el pago
 Como miembro (`USR-02`), quiero marcar una transferencia como pagada cuando se liquida por Bizum o en mano, y revertirla si me equivoco, para saber qué queda pendiente.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que el plan indica que Luis debe 15,00 € a Ana, cuando marco ese pago como saldado, entonces desaparece de pendientes y los balances de ambos se actualizan en 15,00 €.
 - **Escenario 2 (Error / Borde):** Dado que marqué por error ese pago como saldado en un grupo activo, cuando pulso deshacer, entonces el pago vuelve a pendiente y los saldos regresan a su estado anterior.
 - **Requisitos:** `RF-09`, `RN-06`, `RN-07`, `RNF-01`.
- 
+
 ### HU-10: Exportar e importar copias de seguridad (JSON)
 Como administrador (`USR-03`) o miembro (`USR-02`), quiero guardar una copia de mis grupos en un archivo externo y restaurarla en otro dispositivo para no perder mi historial si cambio de móvil o PC.
- 
+
 - **Escenario 1 (Camino feliz):** Dado que tengo grupos con gastos y liquidaciones, cuando exporto la copia de seguridad en JSON y la importo en otro dispositivo, entonces se restauran todos los datos con los mismos saldos al céntimo y sin incluir mi PIN ni clave de acceso.
 - **Escenario 2 (Error / Borde):** Dado que selecciono un archivo dañado o con importes que no cuadran, cuando intento importarlo, entonces la aplicación rechaza el archivo con un mensaje claro y mantiene mis datos actuales sin cambios.
 - **Requisitos:** `RF-10`, `RN-05`, `RN-08`, `RNF-02`, `RNF-04`.
- 
+
+---
+
 ## 1.6. Priorización de requisitos
  
 *Pendiente (T-4.3).*
