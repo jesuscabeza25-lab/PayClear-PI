@@ -108,6 +108,85 @@ Como PayClear trabaja en modo local y no conecta con servidores ni APIs externas
 - Instituto Nacional de Ciberseguridad (INCIBE), "Contraseñas seguras." Disponible en: 
 [https://www.incibe.es/ciudadania/tematicas/contrasenas-seguras](https://www.incibe.es/ciudadania/tematicas/contrasenas-seguras).
 
+
+### 2.4.2. Protección de datos
+
+#### Minimización de datos (RGPD / LOPDGDD)
+
+Para repartir un gasto solo hace falta saber quién ha pagado, cuánto y entre quiénes se divide, así que PayClear no pide nada más. La AEPD indica que una aplicación debe tratar solo los datos necesarios y que esto tiene que venir configurado por defecto, sin que el usuario tenga que cambiar nada [1].
+
+Todos los datos se guardan en una base de datos SQLite 3 dentro del propio dispositivo, con el esquema de `/database/schema.sql`. No hay cuentas de usuario ni servidor: nada sale del móvil o del ordenador.
+
+| Dato | ¿Se guarda? | Dónde y por qué |
+| :--- | :--- | :--- |
+| Nombre o apodo de cada persona | Sí | `participantes.nombre` y `grupo_miembros.alias`. Sirve para saber quién paga y quién debe. Basta con un apodo. |
+| Correo electrónico | Opcional | `participantes.email` admite valores nulos. La app no lo pide en ningún momento y ningún requisito lo usa. |
+| Concepto, importe, fecha y categoría del gasto | Sí | `gastos` y `cuotas_gasto`. Con esto se calculan los saldos. |
+| Grupo al que pertenece cada persona | Sí | `grupo_miembros`. Evita que se mezclen las cuentas de grupos distintos. |
+| PIN de acceso | Solo su hash | No va en SQLite. Se guarda el hash en `flutter_secure_storage`, el almacén seguro del sistema operativo (apartado 2.4.1). |
+| DNI, teléfono, dirección, cuenta bancaria o ubicación | No | No hacen falta para repartir gastos, así que no se piden. |
+
+#### Retención y borrado
+
+Los datos de un grupo se conservan mientras el grupo se siga usando, porque sin ellos no se pueden calcular los saldos. Cada tipo de dato se borra de una forma distinta, según lo que permite `schema.sql`:
+
+- **Gastos.** Al borrar un gasto se elimina de verdad de la tabla `gastos`, y sus cuotas se borran solas por el `ON DELETE CASCADE` de `cuotas_gasto`. Los saldos se recalculan sin ese gasto, así que siguen cuadrando. Antes de borrar siempre sale un aviso de confirmación (RN-06).
+- **Participantes con historial.** No se borran de la tabla: se marcan con `activo = 0` (borrado lógico, RN-03). Dejan de aparecer para gastos nuevos, pero sus gastos y pagos anteriores se mantienen para que las cuentas de los demás cuadren.
+- **Grupos.** En `schema.sql`, `gastos.id_grupo` y `liquidaciones.id_grupo` llevan `ON DELETE RESTRICT`, así que SQLite no deja borrar un grupo que ya tenga gastos o liquidaciones. Un grupo con movimientos se cierra cuando todos los saldos están a 0,00 € (RN-02), y se conserva su historial. Solo se puede borrar entero un grupo vacío, sin gastos ni liquidaciones.
+
+Si una persona pide que se borren sus datos, tiene derecho a ello cuando ya no son necesarios para el fin con el que se recogieron [2]. En ese caso se cambia su nombre por "Participante eliminado", se vacía su email si lo tenía y se marca con `activo = 0`. Lo que pagó o debía se queda en el historial, pero sin nada que la identifique.
+
+#### Gestión de secretos del proyecto
+
+Las claves que pueda necesitar el proyecto van en un fichero `.env` que está en el `.gitignore`, de modo que nunca se sube a GitHub. En el repositorio solo está `.env.example`, que tiene los nombres de las variables pero ningún valor real. OWASP señala que muchas organizaciones tienen secretos escritos directamente en el código y recomienda detectarlos antes de hacer commit, porque una vez entran en el historial de Git es difícil quitarlos [3].
+
+En el dispositivo, el único dato sensible es el hash del PIN, y no se guarda en la base de datos sino en `flutter_secure_storage` (apartado 2.4.1). Así, aunque alguien copie el fichero SQLite, no tiene la clave de acceso.
+
+#### Copias de seguridad y recuperación
+
+Como los datos están solo en el dispositivo, si este se rompe o se pierde se pierden también las cuentas. INCIBE recuerda que la información de un dispositivo se puede perder por una avería, un robo o un malware [4]. Por eso PayClear tiene dos tipos de copia:
+
+| Copia | Cuándo se hace | Cómo se recupera |
+| :--- | :--- | :--- |
+| Exportación a JSON | Cuando el usuario quiere, desde la app. | Se importa el fichero desde la app. Antes se comprueba que tiene el formato correcto y que los importes cuadran (RN-08). Si falla, sale un aviso y la base de datos no se toca. |
+| Copia automática `.bak` | Antes de importar un JSON y antes de cualquier cambio grande. Se guardan las 3 últimas. | Si algo sale mal, la app vuelve a la última copia. |
+
+El JSON exportado nunca incluye el PIN ni su hash, tal y como pide HU-10. Sí lleva los nombres y los gastos del grupo, así que al exportarlo la app avisa de que conviene guardarlo en un sitio seguro y no compartirlo.
+
+### 2.5. Integraciones y APIs externas
+
+La plantilla del SOW [5] está pensada para aplicaciones que se conectan a servicios externos. El MVP de PayClear no se conecta a ninguno, y es una decisión de diseño por tres motivos:
+
+1. **Gratuidad.** Las pasarelas de pago y las APIs de cambio de divisas suelen tener coste o límites de uso.
+2. **Privacidad.** Sin conexiones externas, los datos del grupo no salen del dispositivo.
+3. **Alcance.** Los pagos con Bizum o banco y el uso de varias divisas quedaron fuera en la priorización del apartado 1.6. PayClear calcula quién debe a quién, y cada persona hace la transferencia por su cuenta.
+
+| Servicio externo | Uso | Protocolo | Límites | Comportamiento si falla |
+| :--- | :--- | :--- | :--- | :--- |
+| Ninguno en el MVP | No aplica | No aplica | No aplica | No aplica |
+
+Si en el futuro se añadiera alguna integración opcional, por ejemplo una API de cambio de divisas para viajes, se seguirían estas normas:
+
+- La conexión iría siempre por HTTPS.
+- La clave del servicio estaría en el `.env`, nunca escrita en el código.
+- Si el servicio tarda más de 5 segundos en responder, se cancela la petición.
+- Si falla, la app sigue funcionando sin conexión: usa el último tipo de cambio guardado o trabaja solo en euros, y avisa al usuario.
+
+Aunque algún día se añadiera algo relacionado con pagos, PayClear seguiría sin mover dinero. Como mucho, registraría que un pago ya se ha hecho.
+
+#### Fuentes de este apartado
+
+[1] Agencia Española de Protección de Datos, "Protección de datos por defecto", aepd.es, última modificación 5 ene. 2026. [En línea]. Disponible: https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/medidas-de-cumplimiento/proteccion-de-datos-por-defecto
+
+[2] Agencia Española de Protección de Datos, "¿Qué es el derecho de supresión («derecho al olvido»)?", aepd.es. [En línea]. Disponible: https://www.aepd.es/es/preguntas-frecuentes/1-tus-derechos/FAQ-0111-que-es-el-derecho-de-supresion-derecho-al-olvido
+
+[3] OWASP Foundation, "Secrets Management Cheat Sheet", OWASP Cheat Sheet Series. [En línea]. Disponible: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+
+[4] INCIBE, Oficina de Seguridad del Internauta, "Una copia de seguridad a tiempo puede evitar un desastre", incibe.es, 5 jun. 2023. [En línea]. Disponible: https://www.incibe.es/ciudadania/blog/una-copia-de-seguridad-tiempo-puede-evitar-un-desastre
+
+[5] Campus Cámara Comercio Sevilla, Statement of Work (SOW) Sprint 4: Análisis de requisitos y diseño de la solución, 2.º DAM, 2026.
+
+
 ## 4.4. Historias de usuario (INVEST + Gherkin)
 
 Las siguientes diez historias traducen los Requisitos Funcionales (`RF-01` a `RF-10`) desde el punto de vista de quien usa **PayClear**, sin detalles internos de implementación. Todas cumplen los criterios **INVEST** (independientes, negociables, valiosas, estimables, pequeñas y comprobables) e incluyen criterios de aceptación en formato Gherkin.
