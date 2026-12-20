@@ -553,6 +553,71 @@ A partir de las directrices de Microsoft Support para diagramas UML, el siguient
   * `Mostrar banda No Data (0 resultados)` `<<extend>>` `Generar informe filtrado`
   * `Cargar respaldo JSON (JsonDataSource)` `<<extend>>` `Generar informe filtrado`
 
+## Tarea 4.6 — Comunicación entre componentes y diagramas de secuencia UML
+**Responsable:** Jesús Cabeza
+
+Se ha añadido la documentación de comunicación entre componentes y los diagramas de secuencia UML en `docs/architecture/`:
+
+- **`comunicacion-componentes.md`**: contrato de intercambio en **JSON UTF-8**, DTOs inmutables, importes en enteros en céntimos (`INTEGER`, mitigación R-02), convención de repositorios/servicios (`Future<Result<T>>`) y códigos de estado estándar (`OK_200`, `CREATED_201`, `ERR_VALIDATION_400`, `ERR_AUTH_401`, `ERR_NOT_FOUND_404`, `ERR_CONFLICT_409`, `ERR_DB_500`).
+- **`secuencia-autenticacion.svg`**: diagrama UML del flujo de acceso y autenticación local.
+- **`secuencia-alta-gasto.svg`**: diagrama UML del alta de gasto compartido y recálculo mediante el algoritmo voraz.
+
+**Rama:** `feature/4.6-comunicacion-diagramas-uml` (commit `697d816`)
+
+## Tareas 4.7 y 4.8 — Diseño e Implementación de Base de Datos
+**Responsable:** Jesús Cabeza
+
+Se ha completado el diseño conceptual, lógico y físico de la base de datos de **PayClear** alineado con la arquitectura *offline-first* definida en #72:
+
+#### 1. Decisiones Técnicas y Arquitectura
+- **Motor SGBD:** SQLite 3 (`sqflite` / `sqflite_common_ffi`), operando 100 % en local con integridad referencial activada mediante `PRAGMA foreign_keys = ON;`.
+- **Precisión Financiera:** Todos los importes monetarios se almacenan como enteros en céntimos (`INTEGER`), evitando errores de redondeo en coma flotante.
+- **Autenticación Local:** Se modela la entidad `participantes` sin cuentas remotas ni RBAC; el PIN de acceso se gestiona fuera de la BD mediante `flutter_secure_storage`.
+
+#### 2. Modelo Conceptual (E/R), Lógico (3FN) y Normalización
+- **Entidades y Tablas:** `participantes`, `grupos`, `grupo_miembros` (N:M), `gastos`, `cuotas_gasto` (N:M) y `liquidaciones`.
+- **Normalización (1FN – 3FN):** Eliminación de atributos multivaluados mediante tablas asociativas (`grupo_miembros` y `cuotas_gasto`), claves primarias completas y ausencia de dependencias transitivas (en `cuotas_gasto` se almacena `importe_asignado_centimos` ya redondeado y `porcentaje` opcional).
+- **Integridad Referencial:**
+  - `ON DELETE RESTRICT` en relaciones hacia `gastos` y `liquidaciones` (y referencias a `participantes` y `grupos` con actividad) para proteger el histórico financiero, aplicando borrado lógico (`activo = 0`) en participantes.
+  - `ON DELETE CASCADE` en `grupo_miembros.id_grupo` y `cuotas_gasto.id_gasto`.
+
+#### 3. Entregables Subidos
+- **Modelo Físico:** `database/schema.sql` con restricciones `NOT NULL`, `UNIQUE`, `CHECK`, valores `DEFAULT` e índices de rendimiento.
+- **Diagramas Vectoriales (.png):** Modelo Conceptual (E/R) y Modelo Relacional Lógico (MR) actualizados en la carpeta `IMG/`.
+- **Pull Request:** Abierta desde la rama `feature/4.7-diseno-base-datos` hacia `develop` para su revisión por `@geuguieusa`.
+
+## Tarea 4.8 — Documentación Física de la Base de Datos (2.3.3)
+**Responsable:** Jesús Cabeza
+
+#### 1. SGBD Seleccionado y Versión
+- **Sistema Gestor de Base de Datos:** SQLite 3 (versión **3.45.x** o superior embebida en el runtime).
+- **Integración en Flutter:**
+  - **Android / iOS:** Mediante el paquete `sqflite`, utilizando el motor SQLite nativo del sistema operativo.
+  - **Escritorio (Windows / Linux / macOS):** Mediante `sqflite_common_ffi`, enlazando las librerías estándar de SQLite 3 para mantener paridad total en todos los entornos.
+- **Modo de Ejecución:** Base de datos relacional embebida, transaccional (ACID) y almacenada en un único fichero local (`payclear.db`).
+
+#### 2. Codificación de Caracteres
+- **Codificación:** UTF-8 (configuración nativa por defecto de SQLite 3, verificable mediante `PRAGMA encoding;`).
+- **Justificación:** Garantiza el almacenamiento íntegro sin pérdida de tildes, `ñ`, diéresis ni símbolos monetarios (`€`, `$`, `£`), manteniendo compatibilidad directa con Dart/Flutter.
+
+#### 3. Justificación Técnica de las Decisiones de Diseño
+1. **Arquitectura *Offline-First*:** SQLite 3 permite operar al 100 % sin conexión a Internet ni servidores externos, eliminando latencia de red y asegurando disponibilidad total en viajes o zonas sin cobertura.
+2. **Precisión Monetaria en Céntimos (Mitigación Riesgo R-02):** SQLite no dispone de tipo `DECIMAL(10,2)` estricto de coma fija y almacena decimales en coma flotante (`REAL` IEEE-754), lo que genera errores de redondeo acumulativos. Todos los importes (`importe_centimos`, `importe_asignado_centimos`) se definen como `INTEGER` en céntimos (`1250` = `12,50 €`), protegidos con restricciones `CHECK`.
+3. **Integridad Referencial Activa (`PRAGMA foreign_keys = ON;`):** Se fuerza la validación de claves foráneas en cada conexión, aplicando `ON DELETE RESTRICT` para proteger el histórico financiero (`gastos`, `liquidaciones`) junto con borrado lógico (`activo = 0` en `participantes`, y en `grupos`), y `ON DELETE CASCADE` en las tablas asociativas dependientes (`grupo_miembros`, `cuotas_gasto`).
+4. **Optimización de Consultas:** Creación de índices sobre claves foráneas y fechas (`idx_gastos_grupo_fecha`, `idx_gastos_pagador`, `idx_cuotas_participante`, `idx_liquidaciones_grupo`) para acelerar el cálculo de balances y el algoritmo voraz de liquidación.
+5. **Seguridad de Credenciales:** El PIN local no se guarda en SQLite, sino cifrado en la bóveda segura del dispositivo (`flutter_secure_storage`).
+
+## Tarea 4.10 — Diseño de seguridad técnica: Autenticación, RBAC y gestión de errores
+**Responsable:** Jesús Cabeza
+
+Se ha añadido el diseño de seguridad técnica en `docs/architecture/seguridad-tecnica.md`:
+
+- **Autenticación y autorización (2.4.1):** acceso local mediante PIN con sesión efímera en memoria, almacenamiento de secretos en `flutter_secure_storage`, hashing adaptativo con *salt* (`Argon2id`/`bcrypt`) y matriz **RBAC** (`USR-01`, `USR-02`, `USR-03`) sobre las operaciones CRUD de cada recurso.
+- **Validaciones y prevención OWASP (2.4.3):** validación en doble capa (UI Flutter + lógica/repositorio + restricciones `CHECK` en SQLite), consultas parametrizadas obligatorias (`?` / `whereArgs`) contra inyección SQL y transacciones ACID con `ROLLBACK`.
+- **Gestión de errores y logging:** formato homogéneo de errores en JSON (`codigo`, `mensaje_usuario`, `timestamp`) alineado con la tarea 4.6, sin exponer *stack traces* al usuario y con política de logs estructurados.
+
+**Rama:** `feature/4.10-seguridad-rbac-errores`
+
 ## Fuentes utilizadas
 
 José Rodríguez Masa, “Matriz MOSCOW: Prioriza funcionalidades de Producto.”
