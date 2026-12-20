@@ -7,9 +7,9 @@
 
 | Integrante | Nota (%) |
 | ----- | ----- |
-| Guillermo Eugui | 90% |
-| Jesús Cabeza | 70% |
-| JoseLuís Segura | 70% |
+| Guillermo Eugui | 85% |
+| Jesús Cabeza | 80% |
+| JoseLuís Segura | 80% |
 
 # 4.1. Setup del repositorio, carpetas (`/docs/`, `/database/`), `.env.example` y plantilla base del SOW
 
