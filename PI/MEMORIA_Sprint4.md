@@ -7,9 +7,80 @@
 
 | Integrante | Nota (%) |
 | ----- | ----- |
-| Guillermo Eugui | 85% |
+| Guillermo Eugui | 90% |
 | Jesús Cabeza | 80% |
-| JoseLuís Segura | 80% |
+| JoseLuís Segura | 70% |
+
+---
+
+# Índice
+
+- [Coevaluación Sprint 4](#coevaluación-sprint-4)
+- [4.1. Setup del repositorio, carpetas (`/docs/`, `/database/`), `.env.example` y plantilla base del SOW](#41-setup-del-repositorio-carpetas-docs-database-envexample-y-plantilla-base-del-sow)
+  - [Matriz RACI](#matriz-raci)
+  - [Adaptación a 3 integrantes](#adaptación-a-3-integrantes)
+- [4.2. Perfiles de usuario, requisitos (RF/RNF para Flutter) y reglas de negocio](#42-perfiles-de-usuario-requisitos-rfrnf-para-flutter-y-reglas-de-negocio)
+  - [1. Análisis de requisitos](#1-análisis-de-requisitos)
+    - [4.2.1. Identificación de usuarios y perfiles](#421-identificación-de-usuarios-y-perfiles)
+    - [4.2.2. Requisitos funcionales](#422-requisitos-funcionales)
+    - [4.2.3. Requisitos no funcionales](#423-requisitos-no-funcionales)
+    - [4.2.4. Reglas de negocio](#424-reglas-de-negocio)
+- [4.3. Priorización MoSCoW y Diagrama de Casos de Uso UML](#43-priorización-moscow-y-diagrama-de-casos-de-uso-uml)
+  - [4.3.1. Tabla MoSCoW (Alcance del MVP)](#431-tabla-moscow-alcance-del-mvp)
+  - [4.3.2. Diagrama de Casos de Uso UML](#432-diagrama-de-casos-de-uso-uml)
+- [4.4. Historias de usuario (INVEST + Gherkin)](#44-historias-de-usuario-invest--gherkin)
+  - [4.4.1. HU-01: Bloqueo de acceso con PIN o contraseña](#441-hu-01-bloqueo-de-acceso-con-pin-o-contraseña)
+  - [4.4.2. HU-02: Crear y cerrar grupos independientes](#442-hu-02-crear-y-cerrar-grupos-independientes)
+  - [4.4.3. HU-03: Gestionar participantes por alias](#443-hu-03-gestionar-participantes-por-alias)
+  - [4.4.4. HU-04: Registrar gastos a partes iguales](#444-hu-04-registrar-gastos-a-partes-iguales)
+  - [4.4.5. HU-05: Repartir un gasto con importes personalizados](#445-hu-05-repartir-un-gasto-con-importes-personalizados)
+  - [4.4.6. HU-06: Consultar balances y filtrar el historial](#446-hu-06-consultar-balances-y-filtrar-el-historial)
+  - [4.4.7. HU-07: Editar y eliminar gastos existentes](#447-hu-07-editar-y-eliminar-gastos-existentes)
+  - [4.4.8. HU-08: Consultar el plan simplificado de pagos](#448-hu-08-consultar-el-plan-simplificado-de-pagos)
+  - [4.4.9. HU-09: Marcar deudas como saldadas o deshacer el pago](#449-hu-09-marcar-deudas-como-saldadas-o-deshacer-el-pago)
+  - [4.4.10. HU-10: Exportar e importar copias de seguridad (JSON)](#4410-hu-10-exportar-e-importar-copias-de-seguridad-json)
+- [4.5. Visión general de la arquitectura (C4), patrón y módulos en Flutter](#45-visión-general-de-la-arquitectura-c4-patrón-y-módulos-en-flutter)
+  - [2. Diseño de la solución](#2-diseño-de-la-solución)
+    - [4.5.1. Visión general de la arquitectura](#451-visión-general-de-la-arquitectura)
+      - [Diagramas C4](#diagramas-c4)
+    - [4.5.2. Arquitectura software](#452-arquitectura-software)
+      - [Patrón arquitectónico utilizado](#patrón-arquitectónico-utilizado)
+      - [Componentes y módulos](#componentes-y-módulos)
+- [4.6. Comunicación entre componentes y diagramas de secuencia UML](#46-comunicación-entre-componentes-y-diagramas-de-secuencia-uml)
+- [4.7. Diseño de Base de Datos: Modelo Conceptual (E/R) y Modelo Relacional (MR)](#47-diseño-de-base-de-datos-modelo-conceptual-er-y-modelo-relacional-mr)
+  - [4.7.1. Decisiones Técnicas y Arquitectura](#471-decisiones-técnicas-y-arquitectura)
+  - [4.7.2. Modelo Conceptual (E/R), Lógico (3FN) y Normalización](#472-modelo-conceptual-er-lógico-3fn-y-normalización)
+  - [4.7.3. Entregables Subidos](#473-entregables-subidos)
+- [4.8. Modelo Físico de Base de Datos: script ejecutable `/database/schema.sql`](#48-modelo-físico-de-base-de-datos-script-ejecutable-databaseschemasql)
+  - [4.8.1. SGBD Seleccionado y Versión](#481-sgbd-seleccionado-y-versión)
+  - [4.8.2. Codificación de Caracteres](#482-codificación-de-caracteres)
+  - [4.8.3. Justificación Técnica de las Decisiones de Diseño](#483-justificación-técnica-de-las-decisiones-de-diseño)
+- [4.9. Diccionario de Datos SQL alineado al 100% con `schema.sql`](#49-diccionario-de-datos-sql-alineado-al-100-con-schemasql)
+  - [4.9.1. Tabla `participantes`](#491-tabla-participantes)
+  - [4.9.2. Tabla `grupos`](#492-tabla-grupos)
+  - [4.9.3. Tabla `grupo_miembros`](#493-tabla-grupo_miembros)
+  - [4.9.4. Tabla `gastos`](#494-tabla-gastos)
+  - [4.9.5. Tabla `cuotas_gasto`](#495-tabla-cuotas_gasto)
+  - [4.9.6. Tabla `liquidaciones`](#496-tabla-liquidaciones)
+  - [4.9.7. Índices](#497-índices)
+  - [4.9.8. Comprobación contra `schema.sql`](#498-comprobación-contra-schemasql)
+  - [4.9.9. Glosario](#499-glosario)
+- [4.10. Diseño de seguridad técnica: Autenticación, RBAC y gestión de errores](#410-diseño-de-seguridad-técnica-autenticación-rbac-y-gestión-de-errores)
+- [4.11. Protección de datos (RGPD/Backups) e Integraciones externas](#411-protección-de-datos-rgpdbackups-e-integraciones-externas)
+  - [4.11.1. Protección de datos](#4111-protección-de-datos)
+    - [Minimización de datos (RGPD / LOPDGDD)](#minimización-de-datos-rgpd--lopdgdd)
+    - [Retención y borrado](#retención-y-borrado)
+    - [Gestión de secretos del proyecto](#gestión-de-secretos-del-proyecto)
+    - [Copias de seguridad y recuperación](#copias-de-seguridad-y-recuperación)
+  - [4.11.2. Diseño de integraciones y APIs externas](#4112-diseño-de-integraciones-y-apis-externas)
+- [4.12. Matriz de Trazabilidad de Requisitos](#412-matriz-de-trazabilidad-de-requisitos)
+  - [4.12.1. Requisitos funcionales](#4121-requisitos-funcionales)
+  - [4.12.2. Requisitos no funcionales](#4122-requisitos-no-funcionales)
+  - [4.12.3. Casos de prueba previstos](#4123-casos-de-prueba-previstos)
+  - [4.12.4. Comprobación de huérfanos](#4124-comprobación-de-huérfanos)
+- [Fuentes utilizadas](#fuentes-utilizadas)
+  
+---
 
 # 4.1. Setup del repositorio, carpetas (`/docs/`, `/database/`), `.env.example` y plantilla base del SOW
 
