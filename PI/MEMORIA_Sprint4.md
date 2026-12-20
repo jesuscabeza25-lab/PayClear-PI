@@ -155,8 +155,75 @@ Como administrador (`USR-03`) o miembro (`USR-02`), quiero guardar una copia de 
 *Pendiente (T-4.3).*
  
 ## 1.7. Matriz de trazabilidad de requisitos
- 
-*Pendiente (T-4.12).*
+
+Esta matriz cruza cada requisito con su historia de usuario, sus reglas de negocio, el módulo de la app que lo resuelve, la tabla de `schema.sql` que toca y la prueba con la que lo comprobaremos. Así se ve de un vistazo que ningún requisito se ha quedado sin cubrir.
+
+Los códigos salen de la propia memoria: perfiles y requisitos de los apartados 1.1 a 1.4, historias del 1.5, módulos del 2.2.2, códigos de respuesta del 2.2.3 y tablas de `/database/schema.sql` (2.3.3). Los casos de prueba (CP) son los que tenemos previstos para cuando haya código en Flutter.
+
+### 1.7.1. Requisitos funcionales
+
+| ID Req. | Tipo | ID HU / CU | Regla de negocio | Componente / Módulo | Entidad BD / Operación | Caso de prueba previsto |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **RF-01** | Funcional | HU-01 | RN-01 | `lib/security/`, `lib/ui/` | Ninguna tabla: el hash del PIN va en `flutter_secure_storage` | CP-01, CP-02 |
+| **RF-02** | Funcional | HU-02 | RN-02 | `lib/ui/`, `lib/controllers/`, `lib/repositories/` | `grupos`: INSERT, SELECT, UPDATE (`activo = 0` al cerrar) | CP-03, CP-04 |
+| **RF-03** | Funcional | HU-03 | RN-03 | `lib/ui/`, `lib/controllers/`, `lib/repositories/` | `participantes`: INSERT, UPDATE (`activo = 0`). `grupo_miembros`: INSERT (`alias`) | CP-05, CP-06 |
+| **RF-04** | Funcional | HU-04 | RN-04, RN-05, RN-06 | `lib/services/`, `lib/repositories/` | `gastos` y `cuotas_gasto`: INSERT en una misma transacción | CP-07, CP-08 |
+| **RF-05** | Funcional | HU-05 | RN-04, RN-05 | `lib/ui/`, `lib/services/`, `lib/repositories/` | `gastos` (`tipo_reparto = 'IMPORTE_FIJO'`) y `cuotas_gasto`: INSERT | CP-09, CP-10 |
+| **RF-06** | Funcional | HU-06 | RN-04 | `lib/ui/`, `lib/controllers/`, `lib/services/` | `grupo_miembros`, `gastos`, `cuotas_gasto`, `liquidaciones`: SELECT (el saldo se calcula, no se guarda) | CP-11, CP-12 |
+| **RF-07** | Funcional | HU-07 | RN-05, RN-06 | `lib/ui/`, `lib/controllers/`, `lib/repositories/` | `gastos`: UPDATE, DELETE. `cuotas_gasto`: se rehacen o se borran en cascada | CP-13, CP-14 |
+| **RF-08** | Funcional | HU-08 | RN-07 | `lib/services/` (algoritmo voraz) | `gastos`, `cuotas_gasto`, `liquidaciones`: solo SELECT (el plan se calcula al abrirlo) | CP-15, CP-16 |
+| **RF-09** | Funcional | HU-09 | RN-06, RN-07 | `lib/services/`, `lib/repositories/` | `liquidaciones`: INSERT al saldar y DELETE al deshacer. `gastos`: UPDATE (`saldado`) | CP-17, CP-18 |
+| **RF-10** | Funcional | HU-10 | RN-05, RN-08 | `lib/services/`, `lib/repositories/` | Todas las tablas, incluida `grupo_miembros`: SELECT al exportar e INSERT en una transacción al importar | CP-19, CP-20 |
+
+### 1.7.2. Requisitos no funcionales
+
+| ID Req. | Tipo | ID HU / CU | Regla de negocio | Componente / Módulo | Entidad BD / Operación | Caso de prueba previsto |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **RNF-01** | Rendimiento | HU-02, HU-03, HU-04, HU-06, HU-08, HU-09 | RN-07 | `lib/data/`, `lib/services/` | Índices `idx_gastos_grupo_fecha`, `idx_gastos_pagador`, `idx_cuotas_participante`, `idx_liquidaciones_grupo` | CP-21 |
+| **RNF-02** | Seguridad | HU-01, HU-10 | RN-01, RN-08 | `lib/security/`, `lib/services/`, `lib/repositories/` | Ninguna tabla guarda claves. `grupo_miembros.rol_grupo` para los permisos de la matriz RBAC (2.4.1). Consultas con `?` y `whereArgs` (2.4.3) | CP-22 |
+| **RNF-03** | Usabilidad y accesibilidad | HU-05, HU-06, HU-07 | — | `lib/ui/` | No aplica | CP-23 |
+| **RNF-04** | Compatibilidad | HU-10 | — | `lib/data/` (`sqflite` y `sqflite_common_ffi`) | Todas las tablas | CP-24 |
+| **RNF-05** | Mantenibilidad | Todas | — | Todos los módulos | No aplica | CP-25 |
+
+### 1.7.3. Casos de prueba previstos
+
+La columna de respuesta usa los códigos del apartado 2.2.3, que es lo que devuelve cada servicio con `Result<T>`.
+
+| ID | Requisito | Qué comprobamos | Respuesta esperada |
+| :--- | :--- | :--- | :--- |
+| CP-01 | RF-01 | Con el PIN correcto la app se desbloquea y enseña los grupos. | `OK_200` |
+| CP-02 | RF-01 | Con un PIN incorrecto, o uno nuevo de menos de 4 caracteres, la app sigue bloqueada y avisa. | `ERR_AUTH_401` / `ERR_VALIDATION_400` |
+| CP-03 | RF-02 | Crear el grupo "Piso Nervión" y que salga en el listado en menos de 1 segundo. | `CREATED_201` |
+| CP-04 | RF-02 | No deja crear un grupo sin nombre ni cerrar uno con deudas pendientes. | `ERR_VALIDATION_400` |
+| CP-05 | RF-03 | Añadir el alias "Luis" y que empiece con saldo 0,00 €. | `CREATED_201` |
+| CP-06 | RF-03 | Rechaza alias vacíos o repetidos; al dar de baja a alguien con gastos, desaparece de los gastos nuevos pero se mantiene su historial. | `ERR_VALIDATION_400` / `ERR_CONFLICT_409` |
+| CP-07 | RF-04 | 10,00 € entre 3 personas se guarda como 334, 333 y 333 céntimos y los saldos se actualizan. | `CREATED_201` |
+| CP-08 | RF-04 | No guarda un gasto de 0,00 €, negativo o sin concepto. | `ERR_VALIDATION_400` |
+| CP-09 | RF-05 | Cena de 30,00 € repartida en 18,50 € y 11,50 €: el restante marca 0,00 € y deja guardar. | `CREATED_201` |
+| CP-10 | RF-05 | Si las cuotas suman 29,99 € el botón de guardar sigue bloqueado y avisa del céntimo que falta. | `ERR_VALIDATION_400` |
+| CP-11 | RF-06 | Filtrar por categoría y estado y que solo salgan esos gastos, con signo, color y etiqueta en cada saldo. | `OK_200` |
+| CP-12 | RF-06 | Un filtro sin resultados enseña el aviso y el botón para limpiar filtros. | `OK_200` (lista vacía) |
+| CP-13 | RF-07 | Cambiar un gasto de 20,00 € a 24,00 € recalcula cuotas y saldos. | `OK_200` |
+| CP-14 | RF-07 | Al pulsar "Cancelar" en el aviso de borrado, el gasto y los saldos no cambian. | Ninguna: no se llama al servicio |
+| CP-15 | RF-08 | Con deudas cruzadas, el plan tiene como mucho n - 1 pagos y deja todo a cero. | `OK_200` |
+| CP-16 | RF-08 | Con todo a 0,00 € no sale ningún pago de 0 € y aparece el mensaje de cuentas al día. | `OK_200` (lista vacía) |
+| CP-17 | RF-09 | Marcar como saldado "Luis paga 15,00 € a Ana" lo quita de pendientes y mueve los dos saldos. | `CREATED_201` |
+| CP-18 | RF-09 | Deshacer ese pago lo devuelve a pendiente y los saldos vuelven a como estaban. | `OK_200` |
+| CP-19 | RF-10 | Exportar a JSON e importar en otro equipo deja los mismos saldos al céntimo y el JSON no lleva el PIN. | `OK_200` |
+| CP-20 | RF-10 | Un JSON dañado o descuadrado se rechaza y la base de datos no cambia. | `ERR_VALIDATION_400` |
+| CP-21 | RNF-01 | Arranque en 2 s o menos, 60 fps al hacer scroll y consultas de menos de 200 ms con 1.000 gastos (Flutter DevTools). | Medición |
+| CP-22 | RNF-02 | Abrir el `.db` y un JSON exportado y comprobar que no hay ninguna clave; revisar que no hay SQL montado con texto; un perfil de solo lectura no puede crear gastos. | Revisión / `ERR_AUTH_401` |
+| CP-23 | RNF-03 | Probar con TalkBack, NVDA y solo teclado; contraste de 4.5:1 y botones de 48x48 dp. | Revisión manual |
+| CP-24 | RNF-04 | Compilar y probar en Android 10 o superior y en dos PCs con Windows 10/11. | Revisión manual |
+| CP-25 | RNF-05 | `flutter analyze` sin errores y todos los cambios entrando por PR a `develop`. | Revisión del historial |
+
+### 1.7.4. Comprobación de huérfanos
+
+- Los 10 RF tienen al menos una historia, un módulo, una operación en base de datos y dos casos de prueba.
+- El único requisito sin tabla es RF-01, y es a propósito: la clave no se guarda en SQLite sino en `flutter_secure_storage`, como dicen los apartados 2.1 y 2.4.1.
+- Las 10 historias (HU-01 a HU-10) y las 8 reglas (RN-01 a RN-08) aparecen al menos una vez en la matriz.
+- Las 6 tablas de `schema.sql` se usan en algún requisito. `grupo_miembros` aparece en RF-03 (alta de miembros), RF-06 (listado de miembros y saldos), RF-10 (copia completa) y RNF-02 (rol dentro del grupo).
+- Los 25 casos de prueba tienen un requisito detrás, y los que prueban errores esperan uno de los códigos del 2.2.3.
  
 ---
  
@@ -224,13 +291,130 @@ Elegimos este patrón frente a alternativas más pesadas (como una *Clean Archit
  
 ## 2.3. Diseño de la base de datos
  
-*Pendiente (T-4.7, T-4.8 y T-4.9).*
+*Pendiente (T-4.7 y T-4.8).*
+ 
+### 2.3.4. Diccionario de datos
+
+Este diccionario explica, tabla por tabla y columna por columna, qué guarda la base de datos de PayClear. Los nombres, tipos y restricciones son los mismos que en `/database/schema.sql` (apartado 2.3.3). La base de datos es SQLite 3 y vive en un único fichero local, `payclear.db`.
+
+En todas las tablas se siguen las mismas convenciones:
+
+- Los importes van en céntimos y en `INTEGER` (1250 son 12,50 €), para evitar errores de redondeo (riesgo R-02).
+- SQLite no tiene tipo booleano, así que los campos de sí o no son `INTEGER` con `CHECK (... IN (0, 1))`, donde 1 es sí y 0 es no.
+- Las fechas se guardan como `TEXT` con el formato `AAAA-MM-DD HH:MM:SS`. El valor por defecto `datetime('now')` guarda la hora UTC, así que la app tiene que pasarla a hora de España antes de enseñarla.
+
+#### Tabla `participantes`
+
+Personas que aparecen en algún grupo. No son cuentas de usuario: no tienen contraseña ni inician sesión.
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_participante` | INTEGER | NOT NULL | Autoincremental | PK, AUTOINCREMENT | — | Número que identifica a cada persona. Lo pone SQLite. |
+| `nombre` | TEXT | NOT NULL | — | CHECK (`length(trim(nombre)) > 0`) | — | Nombre o apodo de la persona. No puede estar vacío ni ser solo espacios. |
+| `email` | TEXT | NULL | — | UNIQUE, CHECK (`email IS NULL OR length(trim(email)) > 0`) | — | Correo opcional. La app no lo pide; si se rellena, no se puede repetir. |
+| `activo` | INTEGER | NOT NULL | `1` | CHECK (`activo IN (0, 1)`) | — | 1 si la persona está activa y 0 si se ha dado de baja (borrado lógico, RN-03). Con 0 deja de salir para gastos nuevos, pero se mantiene su historial. |
+| `fecha_creacion` | TEXT | NOT NULL | `datetime('now')` | — | — | Cuándo se añadió la persona. |
+
+#### Tabla `grupos`
+
+Cada piso, viaje o actividad con sus propias cuentas.
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_grupo` | INTEGER | NOT NULL | Autoincremental | PK, AUTOINCREMENT | — | Número que identifica al grupo. |
+| `nombre` | TEXT | NOT NULL | — | CHECK (`length(trim(nombre)) > 0`) | — | Nombre del grupo, por ejemplo "Piso Nervión". No puede estar vacío. |
+| `descripcion` | TEXT | NULL | — | — | — | Texto libre opcional sobre el grupo. |
+| `divisa` | TEXT | NOT NULL | `'EUR'` | — | — | Moneda del grupo. En el MVP siempre es euro. |
+| `activo` | INTEGER | NOT NULL | `1` | CHECK (`activo IN (0, 1)`) | — | 1 si el grupo está abierto y 0 si está cerrado. Solo se puede cerrar con todos los saldos a 0,00 € (RN-02). |
+| `fecha_creacion` | TEXT | NOT NULL | `datetime('now')` | — | — | Cuándo se creó el grupo. |
+
+#### Tabla `grupo_miembros`
+
+Une personas y grupos (relación N:M): una persona puede estar en varios grupos y un grupo tiene varias personas.
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_grupo` | INTEGER | NOT NULL | — | PK (`id_grupo`, `id_participante`), FK a `grupos(id_grupo)`, UNIQUE (`id_grupo`, `alias`) | CASCADE | Grupo al que pertenece la persona. |
+| `id_participante` | INTEGER | NOT NULL | — | PK (`id_grupo`, `id_participante`), FK a `participantes(id_participante)` | RESTRICT | Persona que forma parte del grupo. |
+| `rol_grupo` | TEXT | NOT NULL | `'MIEMBRO'` | CHECK (`rol_grupo IN ('ADMIN', 'MIEMBRO')`) | — | Papel de la persona dentro del grupo. |
+| `alias` | TEXT | NULL | — | CHECK (`alias IS NULL OR length(trim(alias)) > 0`), UNIQUE (`id_grupo`, `alias`) | — | Apodo de la persona en ese grupo. No se puede repetir dentro del mismo grupo (RN-03). |
+| `fecha_union` | TEXT | NOT NULL | `datetime('now')` | — | — | Cuándo entró la persona en el grupo. |
+
+#### Tabla `gastos`
+
+Cada gasto que alguien paga para el grupo.
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_gasto` | INTEGER | NOT NULL | Autoincremental | PK, AUTOINCREMENT | — | Número que identifica al gasto. |
+| `id_grupo` | INTEGER | NOT NULL | — | FK a `grupos(id_grupo)` | RESTRICT | Grupo en el que se apunta el gasto. Por el RESTRICT no se puede borrar un grupo que tenga gastos. |
+| `id_pagador` | INTEGER | NOT NULL | — | FK a `participantes(id_participante)` | RESTRICT | Persona que adelantó el dinero. |
+| `concepto` | TEXT | NOT NULL | — | CHECK (`length(trim(concepto)) > 0`) | — | Qué se ha pagado, por ejemplo "Compra súper". No puede estar vacío (RN-04). |
+| `importe_centimos` | INTEGER | NOT NULL | — | CHECK (`importe_centimos > 0`) | — | Total del gasto en céntimos. Tiene que ser mayor que 0 (RN-04). |
+| `categoria` | TEXT | NOT NULL | `'GENERAL'` | CHECK (`categoria IN ('ALIMENTACION', 'TRANSPORTE', 'ALOJAMIENTO', 'OCIO', 'SUMINISTROS', 'GENERAL')`) | — | Tipo de gasto, para poder filtrar el historial (RF-06). |
+| `tipo_reparto` | TEXT | NOT NULL | `'IGUAL'` | CHECK (`tipo_reparto IN ('IGUAL', 'PORCENTAJE', 'IMPORTE_FIJO')`) | — | Cómo se divide: a partes iguales, por porcentaje o con un importe para cada persona. |
+| `fecha_gasto` | TEXT | NOT NULL | `datetime('now')` | — | — | Cuándo se hizo el gasto. |
+| `saldado` | INTEGER | NOT NULL | `0` | CHECK (`saldado IN (0, 1)`) | — | 0 si el gasto está pendiente y 1 si ya se ha saldado (RF-09). |
+
+#### Tabla `cuotas_gasto`
+
+Lo que le toca pagar a cada persona de un gasto. Hay una fila por persona y gasto.
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_gasto` | INTEGER | NOT NULL | — | PK (`id_gasto`, `id_participante`), FK a `gastos(id_gasto)` | CASCADE | Gasto al que pertenece la cuota. Si se borra el gasto, se borran también sus cuotas. |
+| `id_participante` | INTEGER | NOT NULL | — | PK (`id_gasto`, `id_participante`), FK a `participantes(id_participante)` | RESTRICT | Persona a la que se le asigna la cuota. |
+| `importe_asignado_centimos` | INTEGER | NOT NULL | — | CHECK (`importe_asignado_centimos >= 0`) | — | Lo que le toca pagar a esa persona, en céntimos. La suma de las cuotas de un gasto tiene que dar su `importe_centimos` (RN-05); esto lo comprueba la app, no SQLite. |
+| `porcentaje` | REAL | NULL | — | CHECK (`porcentaje IS NULL OR (porcentaje >= 0 AND porcentaje <= 100)`) | — | Solo se usa si `tipo_reparto` es `'PORCENTAJE'`. Es informativo: lo que cuenta para las cuentas es `importe_asignado_centimos`. |
+
+#### Tabla `liquidaciones`
+
+Pagos entre dos personas del grupo para saldar deudas, por ejemplo "Luis paga 15,00 € a Ana".
+
+| Columna | Tipo | Nulo | Por defecto | Restricciones | ON DELETE | Definición de negocio |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `id_liquidacion` | INTEGER | NOT NULL | Autoincremental | PK, AUTOINCREMENT | — | Número que identifica el pago. |
+| `id_grupo` | INTEGER | NOT NULL | — | FK a `grupos(id_grupo)` | RESTRICT | Grupo en el que se hace el pago. |
+| `id_pagador` | INTEGER | NOT NULL | — | FK a `participantes(id_participante)`, CHECK (`id_pagador <> id_receptor`) | RESTRICT | Persona que paga para saldar su deuda. |
+| `id_receptor` | INTEGER | NOT NULL | — | FK a `participantes(id_participante)`, CHECK (`id_pagador <> id_receptor`) | RESTRICT | Persona que recibe el dinero. No puede ser la misma que paga. |
+| `importe_centimos` | INTEGER | NOT NULL | — | CHECK (`importe_centimos > 0`) | — | Cantidad pagada, en céntimos. No hay pagos de 0 € (RN-07). |
+| `fecha_liquidacion` | TEXT | NOT NULL | `datetime('now')` | — | — | Cuándo se apuntó el pago. |
+| `notas` | TEXT | NULL | — | — | — | Comentario opcional, por ejemplo "por Bizum". |
+
+#### Índices
+
+| Índice | Tabla | Columnas | Para qué sirve |
+| :--- | :--- | :--- | :--- |
+| `idx_gastos_grupo_fecha` | `gastos` | `id_grupo`, `fecha_gasto` | Sacar rápido el historial de un grupo ordenado por fecha. |
+| `idx_gastos_pagador` | `gastos` | `id_pagador` | Sumar lo que ha pagado cada persona al calcular saldos. |
+| `idx_cuotas_participante` | `cuotas_gasto` | `id_participante` | Sumar lo que le toca pagar a cada persona. |
+| `idx_liquidaciones_grupo` | `liquidaciones` | `id_grupo`, `fecha_liquidacion` | Sacar los pagos de un grupo ordenados por fecha. |
+
+#### Comprobación contra `schema.sql`
+
+He comparado el diccionario línea a línea con `/database/schema.sql`: salen las 6 tablas, las 36 columnas y los 4 índices con los mismos nombres, tipos y restricciones. También he ejecutado el script en una base de datos SQLite 3.45.3 vacía y termina sin errores. Además, SQLite rechaza un gasto de 0 céntimos, una categoría que no está en la lista, un pagador que no existe y borrar un grupo que tiene gastos.
+
+Hay una cosa del esquema que no sale en el resto de la memoria: `tipo_reparto` admite `'PORCENTAJE'`, pero ningún RF ni HU habla de repartir por porcentaje. No rompe nada, porque el valor por defecto es `'IGUAL'`, pero conviene decidir si se queda para más adelante o se quita del CHECK.
+
+#### Glosario
+
+- **Saldo neto.** Lo que una persona ha pagado menos lo que le tocaba pagar, sumando también las liquidaciones: lo que ha pagado en gastos (`gastos.importe_centimos`) menos sus cuotas (`cuotas_gasto.importe_asignado_centimos`), más las liquidaciones que ha pagado y menos las que ha recibido. En todo el grupo, la suma de saldos siempre da 0 (RN-07).
+- **Acreedor.** Persona con saldo neto positivo: los demás le deben dinero.
+- **Deudor.** Persona con saldo neto negativo: debe dinero al grupo.
+- **Saldado.** Persona con saldo neto 0, o gasto marcado con `saldado = 1`.
+- **Liquidación.** Pago entre dos personas del grupo para reducir o cerrar una deuda. Se guarda en `liquidaciones`.
+- **Cuota.** Parte de un gasto que le toca a una persona. Se guarda en `cuotas_gasto`.
+- **Reparto equitativo.** El gasto se divide a partes iguales (`tipo_reparto = 'IGUAL'`). Si no da exacto, los céntimos que sobran se reparten de uno en uno (RN-05).
+- **Reparto personalizado.** Cada persona tiene su propio importe (`tipo_reparto = 'IMPORTE_FIJO'`) y la suma tiene que dar el total del gasto.
+- **Borrado lógico.** En lugar de borrar la fila, se pone `activo = 0`. Así se mantiene el historial.
  
 ## 2.4. Diseño de seguridad
  
 ### 2.4.1. Autenticación y autorización
  
 *Pendiente (T-4.10).*
+
+ ---
  
 ### 2.4.2. Protección de datos
  
@@ -323,6 +507,61 @@ R: lo hace · A: da el visto bueno · C: se le pregunta · I: se le informa.
 El SOW tiene cuatro roles y somos tres, así que Guillermo hace de Product Owner y de Scrum Master. Hemos dejado las cuatro columnas para que se vea qué le toca a cada rol.
  
 ---
+
+## 4.3 Priorización MoSCoW y Diagrama de Casos de Uso UML
+
+Con los requisitos ya cerrados, se concreta qué entra en el MVP de PayClear, qué queda fuera para evitar el *scope creep* y cómo interactúa cada actor en el diagrama de casos de uso UML.
+
+### 4.3.1 Tabla MoSCoW (Alcance del MVP)
+
+Siguiendo la matriz de priorización MoSCoW (Thiga), los requisitos se reparten en cuatro categorías:
+* **Must Have (Obligatorio):** imprescindibles para el MVP; sin ellos la aplicación no cumple su función básica.
+* **Should Have (Debería tener):** importantes y muy útiles, aunque el sistema puede funcionar sin ellas.
+* **Could Have (Podría tener):** mejoras secundarias que solo se abordan si sobran tiempo y recursos.
+* **Won't Have (No tendrá):** requisitos que se dejan fuera a propósito para acotar el alcance.
+
+| ID | Requisito / Historia de Usuario | Categoría MoSCoW | Valor (1–5) | Esfuerzo (1–5) | Sprint objetivo | Justificación realista |
+| :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| **RF-01** | Gestión de grupos y participantes (`Piso compartido`, etc.) | **Must Have** | 5 | 2 | Sprint 1 | Sin grupos ni participantes no se pueden registrar ni repartir gastos. |
+| **RF-02** | Registro, edición y borrado de gastos con categoría y estado (`Pendiente` / `Saldado`) | **Must Have** | 5 | 3 | Sprint 1–2 | Es el núcleo de la aplicación; sin gestión de gastos el MVP no tiene sentido. |
+| **RF-03** | Cálculo de balances y deudas exactas con `BigDecimal` | **Must Have** | 5 | 3 | Sprint 2 | Evita errores de redondeo en los importes y asegura repartos exactos. |
+| **RF-04** | Persistencia local y respaldo JSON (`backup_gastos_ejemplo.json`) | **Must Have** | 4 | 2 | Sprint 2 | Permite conservar los datos sin depender de servidores externos. |
+| **RF-05** | Módulo de informes PDF con JasperReports, filtros dinámicos (`$P{...}`) y doble fuente (`JRBeanCollectionDataSource` / `JsonDataSource`) | **Must Have** | 5 | 4 | Sprint 3–4 | Entregable central de la arquitectura multimódulo. |
+| **RF-06** | Gráfico estadístico agregado por categorías (`ResumenCategoriaDTO` + JFreeChart) | **Should Have** | 4 | 3 | Sprint 4 | Mejora la lectura de los resultados en la banda `Summary` y aprovecha dependencias que ya trae JasperReports. |
+| **RF-07** | Ejecución asíncrona con `SwingWorker` (`EjecutorAsincrono`) | **Should Have** | 4 | 2 | Sprint 3 | Evita bloquear el hilo EDT de Swing mientras se generan o exportan los PDF. |
+| **RF-08** | Control visual de errores y banda `No Data` | **Should Have** | 3 | 1 | Sprint 4 | Evita hojas en blanco o excepciones visibles cuando un filtro devuelve 0 resultados. |
+| **RF-09** | Autocompletado / sugerencia difusa (Levenshtein) en categorías | **Could Have** | 2 | 2 | Backlog | Útil para evitar erratas como `"Comid"`, aunque en el MVP ya se controla con selectores cerrados (`JComboBox`). |
+| **RF-10** | Personalización avanzada de etiquetas en JFreeChart (redondeo compensado y ceros finales en leyenda) | **Could Have** | 2 | 1 | Backlog | Mejora estética detectada en QA (`4.3.3`); no afecta al cálculo real en `BigDecimal`. |
+| **RF-11** | Pasarelas de pago bancarias / integración con Bizum | **Won't Have** | 1 | 5 | Fuera de alcance | Se descarta por coste, plazo y complejidad legal y bancaria, para no desbordar el alcance del MVP. |
+| **RF-12** | Soporte multimoneda con APIs externas de cambio en tiempo real | **Won't Have** | 1 | 4 | Fuera de alcance | PayClear está pensado para funcionar 100 % en local y sin conexión; añadir APIs externas va contra ese enfoque. |
+
+### 4.3.2 Diagrama de Casos de Uso UML
+
+A partir de las directrices de Microsoft Support para diagramas UML, el siguiente diagrama recoge el comportamiento esperado de PayClear y separa lo que pertenece al sistema de lo que queda fuera.
+
+![Diagrama casos_uso_payclear](img/casos_uso_payclear.png)
+
+
+* **Límite del sistema (Subsistema):** `PayClear (Sistema de Gestión de Gastos)`.
+* **Actores:**
+  * `USR-01` (Usuario / Miembro): gestiona grupos y participantes, registra gastos, consulta balances, genera informes filtrados y exporta a PDF.
+  * `USR-02` (QA / Admin Local): carga respaldos JSON externos (`JsonDataSource`) y valida la exportación a PDF.
+* **Relaciones `<<include>>` (comportamiento obligatorio):**
+  * `Generar informe filtrado` `<<include>>` `Normalizar parámetros ($P{...})`
+  * `Generar informe filtrado` `<<include>>` `Agrupar categorías (ResumenCategoriaDTO)`
+* **Relaciones `<<extend>>` (comportamiento opcional o condicional):**
+  * `Mostrar banda No Data (0 resultados)` `<<extend>>` `Generar informe filtrado`
+  * `Cargar respaldo JSON (JsonDataSource)` `<<extend>>` `Generar informe filtrado`
+
+## Fuentes utilizadas
+
+José Rodríguez Masa, “Matriz MOSCOW: Prioriza funcionalidades de Producto.”
+[https://www.media.thiga.co/es/glosario/matriz-moscow-descarga](https://www.media.thiga.co/es/glosario/matriz-moscow-descarga)
+
+officedocspr5, “Crear un diagrama de casos de uso UML | Microsoft Support.”
+[https://support.microsoft.com/es-es/visio/create-a-uml-use-case-diagram](https://support.microsoft.com/es-es/visio/create-a-uml-use-case-diagram)
+
+---
  
 # REFERENCIAS
  
@@ -355,4 +594,3 @@ El SOW tiene cuatro roles y somos tres, así que Guillermo hace de Product Owner
 [14] Instituto Nacional de Ciberseguridad (INCIBE), Oficina de Seguridad del Internauta, "Una copia de seguridad a tiempo puede evitar un desastre," incibe.es, 5 jun. 2023. [En línea]. Disponible: https://www.incibe.es/ciudadania/blog/una-copia-de-seguridad-tiempo-puede-evitar-un-desastre
  
 [15] Campus Cámara Comercio Sevilla, *Statement of Work (SOW) Sprint 4: Análisis de requisitos y diseño de la solución*, 2.º DAM, 2026.
- 
