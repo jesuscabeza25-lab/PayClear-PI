@@ -231,6 +231,8 @@ Elegimos este patrón frente a alternativas más pesadas (como una *Clean Archit
 ### 2.4.1. Autenticación y autorización
  
 *Pendiente (T-4.10).*
+
+ ---
  
 ### 2.4.2. Protección de datos
  
@@ -322,6 +324,61 @@ R: lo hace · A: da el visto bueno · C: se le pregunta · I: se le informa.
  
 El SOW tiene cuatro roles y somos tres, así que Guillermo hace de Product Owner y de Scrum Master. Hemos dejado las cuatro columnas para que se vea qué le toca a cada rol.
  
+---
+
+## 4.3 Priorización MoSCoW y Diagrama de Casos de Uso UML
+
+Con los requisitos ya cerrados, se concreta qué entra en el MVP de PayClear, qué queda fuera para evitar el *scope creep* y cómo interactúa cada actor en el diagrama de casos de uso UML.
+
+### 4.3.1 Tabla MoSCoW (Alcance del MVP)
+
+Siguiendo la matriz de priorización MoSCoW (Thiga), los requisitos se reparten en cuatro categorías:
+* **Must Have (Obligatorio):** imprescindibles para el MVP; sin ellos la aplicación no cumple su función básica.
+* **Should Have (Debería tener):** importantes y muy útiles, aunque el sistema puede funcionar sin ellas.
+* **Could Have (Podría tener):** mejoras secundarias que solo se abordan si sobran tiempo y recursos.
+* **Won't Have (No tendrá):** requisitos que se dejan fuera a propósito para acotar el alcance.
+
+| ID | Requisito / Historia de Usuario | Categoría MoSCoW | Valor (1–5) | Esfuerzo (1–5) | Sprint objetivo | Justificación realista |
+| :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| **RF-01** | Gestión de grupos y participantes (`Piso compartido`, etc.) | **Must Have** | 5 | 2 | Sprint 1 | Sin grupos ni participantes no se pueden registrar ni repartir gastos. |
+| **RF-02** | Registro, edición y borrado de gastos con categoría y estado (`Pendiente` / `Saldado`) | **Must Have** | 5 | 3 | Sprint 1–2 | Es el núcleo de la aplicación; sin gestión de gastos el MVP no tiene sentido. |
+| **RF-03** | Cálculo de balances y deudas exactas con `BigDecimal` | **Must Have** | 5 | 3 | Sprint 2 | Evita errores de redondeo en los importes y asegura repartos exactos. |
+| **RF-04** | Persistencia local y respaldo JSON (`backup_gastos_ejemplo.json`) | **Must Have** | 4 | 2 | Sprint 2 | Permite conservar los datos sin depender de servidores externos. |
+| **RF-05** | Módulo de informes PDF con JasperReports, filtros dinámicos (`$P{...}`) y doble fuente (`JRBeanCollectionDataSource` / `JsonDataSource`) | **Must Have** | 5 | 4 | Sprint 3–4 | Entregable central de la arquitectura multimódulo. |
+| **RF-06** | Gráfico estadístico agregado por categorías (`ResumenCategoriaDTO` + JFreeChart) | **Should Have** | 4 | 3 | Sprint 4 | Mejora la lectura de los resultados en la banda `Summary` y aprovecha dependencias que ya trae JasperReports. |
+| **RF-07** | Ejecución asíncrona con `SwingWorker` (`EjecutorAsincrono`) | **Should Have** | 4 | 2 | Sprint 3 | Evita bloquear el hilo EDT de Swing mientras se generan o exportan los PDF. |
+| **RF-08** | Control visual de errores y banda `No Data` | **Should Have** | 3 | 1 | Sprint 4 | Evita hojas en blanco o excepciones visibles cuando un filtro devuelve 0 resultados. |
+| **RF-09** | Autocompletado / sugerencia difusa (Levenshtein) en categorías | **Could Have** | 2 | 2 | Backlog | Útil para evitar erratas como `"Comid"`, aunque en el MVP ya se controla con selectores cerrados (`JComboBox`). |
+| **RF-10** | Personalización avanzada de etiquetas en JFreeChart (redondeo compensado y ceros finales en leyenda) | **Could Have** | 2 | 1 | Backlog | Mejora estética detectada en QA (`4.3.3`); no afecta al cálculo real en `BigDecimal`. |
+| **RF-11** | Pasarelas de pago bancarias / integración con Bizum | **Won't Have** | 1 | 5 | Fuera de alcance | Se descarta por coste, plazo y complejidad legal y bancaria, para no desbordar el alcance del MVP. |
+| **RF-12** | Soporte multimoneda con APIs externas de cambio en tiempo real | **Won't Have** | 1 | 4 | Fuera de alcance | PayClear está pensado para funcionar 100 % en local y sin conexión; añadir APIs externas va contra ese enfoque. |
+
+### 4.3.2 Diagrama de Casos de Uso UML
+
+A partir de las directrices de Microsoft Support para diagramas UML, el siguiente diagrama recoge el comportamiento esperado de PayClear y separa lo que pertenece al sistema de lo que queda fuera.
+
+![Diagrama casos_uso_payclear](img/casos_uso_payclear.png)
+
+
+* **Límite del sistema (Subsistema):** `PayClear (Sistema de Gestión de Gastos)`.
+* **Actores:**
+  * `USR-01` (Usuario / Miembro): gestiona grupos y participantes, registra gastos, consulta balances, genera informes filtrados y exporta a PDF.
+  * `USR-02` (QA / Admin Local): carga respaldos JSON externos (`JsonDataSource`) y valida la exportación a PDF.
+* **Relaciones `<<include>>` (comportamiento obligatorio):**
+  * `Generar informe filtrado` `<<include>>` `Normalizar parámetros ($P{...})`
+  * `Generar informe filtrado` `<<include>>` `Agrupar categorías (ResumenCategoriaDTO)`
+* **Relaciones `<<extend>>` (comportamiento opcional o condicional):**
+  * `Mostrar banda No Data (0 resultados)` `<<extend>>` `Generar informe filtrado`
+  * `Cargar respaldo JSON (JsonDataSource)` `<<extend>>` `Generar informe filtrado`
+
+## Fuentes utilizadas
+
+José Rodríguez Masa, “Matriz MOSCOW: Prioriza funcionalidades de Producto.”
+[https://www.media.thiga.co/es/glosario/matriz-moscow-descarga](https://www.media.thiga.co/es/glosario/matriz-moscow-descarga)
+
+officedocspr5, “Crear un diagrama de casos de uso UML | Microsoft Support.”
+[https://support.microsoft.com/es-es/visio/create-a-uml-use-case-diagram](https://support.microsoft.com/es-es/visio/create-a-uml-use-case-diagram)
+
 ---
  
 # REFERENCIAS
