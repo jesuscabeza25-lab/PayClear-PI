@@ -187,7 +187,7 @@ Siguiendo la matriz de priorización MoSCoW (Thiga) [16], los requisitos se repa
 
 A partir de las directrices de Microsoft Support para diagramas UML [17], el siguiente diagrama recoge el comportamiento esperado de PayClear y separa lo que pertenece al sistema de lo que queda fuera.
 
-![Diagrama casos_uso_payclear](PI/img/casos_uso_payclear.png)
+![Diagrama casos_uso_payclear](img/casos_uso_payclear.png)
 
 - **Límite del sistema (Subsistema):** `PayClear (Sistema de Gestión de Gastos)`.
 - **Actores:**
@@ -310,11 +310,11 @@ Los diagramas siguen los niveles de Contexto y Contenedores del modelo C4 [10], 
 
 - **Nivel 1 (Contexto):**
 
-![Diagrama C4 Nivel 1: Contexto](PI/img/c4-nivel1-contexto.png)
+![Diagrama C4 Nivel 1: Contexto](img/c4-nivel1-contexto.png)
 
 - **Nivel 2 (Contenedores):**
 
-![Diagrama C4 Nivel 2: Contenedores](PI/img/c4-nivel2-contenedores.png)
+![Diagrama C4 Nivel 2: Contenedores](img/c4-nivel2-contenedores.png)
 
 ## 4.5.2. Arquitectura software
 
@@ -381,9 +381,9 @@ Se ha completado el diseño conceptual, lógico y físico de la base de datos de
 - **Modelo Físico:** `database/schema.sql` con restricciones `NOT NULL`, `UNIQUE`, `CHECK`, valores `DEFAULT` e índices de rendimiento.
 - **Diagramas Vectoriales (.png):** Modelo Conceptual (E/R) y Modelo Relacional Lógico (MR):
 
-![Modelo Conceptual (E/R)](PI/img/modelo_er_payclear.png)
+![Modelo Conceptual (E/R)](img/modelo_er_payclear.png)
 
-![Modelo Relacional Lógico (MR)](PI/img/modelo_logico_payclear.png)
+![Modelo Relacional Lógico (MR)](img/modelo_logico_payclear.png)
 
 - **Pull Request:** Abierta desde la rama `feature/4.7-diseno-base-datos` hacia `develop` para su revisión por `@geuguieusa`.
 
