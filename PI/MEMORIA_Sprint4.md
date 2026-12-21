@@ -8,8 +8,8 @@
 | Integrante | Nota (%) |
 | ----- | ----- |
 | Guillermo Eugui | 90% |
-| Jesús Cabeza | 80% |
-| JoseLuís Segura | 70% |
+| Jesús Cabeza | 60% |
+| JoseLuís Segura | 80% |
 
 ---
 
