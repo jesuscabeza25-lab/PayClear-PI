@@ -398,21 +398,18 @@ Se ha completado el diseño conceptual, lógico y físico de la base de datos de
 
 **Responsable:** Jesús Cabeza
 
-### 4.8.1. SGBD Seleccionado y Versión
-
-- **Sistema Gestor de Base de Datos:** SQLite 3 (versión **3.45.x** o superior embebida en el runtime).
+## 4.8.1. SGBD Seleccionado y Versión
+- **Sistema Gestor de Base de Datos:** SQLite 3 (versión 3.45.x o superior embebida en el runtime).
 - **Integración en Flutter:**
-  - **Android / iOS:** Mediante el paquete `sqflite`, utilizando el motor SQLite nativo del sistema operativo.
-  - **Escritorio (Windows / Linux / macOS):** Mediante `sqflite_common_ffi`, enlazando las librerías estándar de SQLite 3 para mantener paridad total en todos los entornos.
+  - **Android:** Mediante el paquete `sqflite`, utilizando el motor SQLite nativo del sistema operativo.
+  - **Windows:** Mediante `sqflite_common_ffi`, enlazando las librerías estándar de SQLite 3 para mantener paridad total en ambas plataformas.
 - **Modo de Ejecución:** Base de datos relacional embebida, transaccional (ACID) y almacenada en un único fichero local (`payclear.db`).
 
-### 4.8.2. Codificación de Caracteres
-
+## 4.8.2. Codificación de Caracteres
 - **Codificación:** UTF-8 (configuración nativa por defecto de SQLite 3, verificable mediante `PRAGMA encoding;`).
 - **Justificación:** Garantiza el almacenamiento íntegro sin pérdida de tildes, `ñ`, diéresis ni símbolos monetarios (`€`, `$`, `£`), manteniendo compatibilidad directa con Dart/Flutter.
 
-### 4.8.3. Justificación Técnica de las Decisiones de Diseño
-
+## 4.8.3. Justificación Técnica de las Decisiones de Diseño
 1. **Arquitectura *Offline-First*:** SQLite 3 permite operar al 100 % sin conexión a Internet ni servidores externos, eliminando latencia de red y asegurando disponibilidad total en viajes o zonas sin cobertura.
 2. **Precisión Monetaria en Céntimos (Mitigación Riesgo R-02):** SQLite no dispone de tipo `DECIMAL(10,2)` estricto de coma fija y almacena decimales en coma flotante (`REAL` IEEE-754), lo que genera errores de redondeo acumulativos. Todos los importes (`importe_centimos`, `importe_asignado_centimos`) se definen como `INTEGER` en céntimos (`1250` = `12,50 €`), protegidos con restricciones `CHECK`.
 3. **Integridad Referencial Activa (`PRAGMA foreign_keys = ON;`):** Se fuerza la validación de claves foráneas en cada conexión, aplicando `ON DELETE RESTRICT` para proteger el histórico financiero (`gastos`, `liquidaciones`) junto con borrado lógico (`activo = 0` en `participantes`, y en `grupos`), y `ON DELETE CASCADE` en las tablas asociativas dependientes (`grupo_miembros`, `cuotas_gasto`).
