@@ -169,19 +169,26 @@ Siguiendo la matriz de priorización MoSCoW (Thiga) [16], los requisitos se repa
 - **Won't Have (No tendrá):** requisitos que se dejan fuera a propósito para acotar el alcance.
 
 | ID | Requisito / Historia de Usuario | Categoría MoSCoW | Valor (1–5) | Esfuerzo (1–5) | Sprint objetivo | Justificación realista |
-| ----- | ----- | ----- | ----- | ----- | ----- | ----- |
-| **RF-01** | Gestión de grupos y participantes (`Piso compartido`, etc.) | **Must Have** | 5 | 2 | Sprint 1 | Sin grupos ni participantes no se pueden registrar ni repartir gastos. |
-| **RF-02** | Registro, edición y borrado de gastos con categoría y estado (`Pendiente` / `Saldado`) | **Must Have** | 5 | 3 | Sprint 1–2 | Es el núcleo de la aplicación; sin gestión de gastos el MVP no tiene sentido. |
-| **RF-03** | Cálculo de balances y deudas exactas con `BigDecimal` | **Must Have** | 5 | 3 | Sprint 2 | Evita errores de redondeo en los importes y asegura repartos exactos. |
-| **RF-04** | Persistencia local y respaldo JSON (`backup_gastos_ejemplo.json`) | **Must Have** | 4 | 2 | Sprint 2 | Permite conservar los datos sin depender de servidores externos. |
-| **RF-05** | Módulo de informes PDF con JasperReports, filtros dinámicos (`$P{...}`) y doble fuente (`JRBeanCollectionDataSource` / `JsonDataSource`) | **Must Have** | 5 | 4 | Sprint 3–4 | Entregable central de la arquitectura multimódulo. |
-| **RF-06** | Gráfico estadístico agregado por categorías (`ResumenCategoriaDTO` + JFreeChart) | **Should Have** | 4 | 3 | Sprint 4 | Mejora la lectura de los resultados en la banda `Summary` y aprovecha dependencias que ya trae JasperReports. |
-| **RF-07** | Ejecución asíncrona con `SwingWorker` (`EjecutorAsincrono`) | **Should Have** | 4 | 2 | Sprint 3 | Evita bloquear el hilo EDT de Swing mientras se generan o exportan los PDF. |
-| **RF-08** | Control visual de errores y banda `No Data` | **Should Have** | 3 | 1 | Sprint 4 | Evita hojas en blanco o excepciones visibles cuando un filtro devuelve 0 resultados. |
-| **RF-09** | Autocompletado / sugerencia difusa (Levenshtein) en categorías | **Could Have** | 2 | 2 | Backlog | Útil para evitar erratas como `"Comid"`, aunque en el MVP ya se controla con selectores cerrados (`JComboBox`). |
-| **RF-10** | Personalización avanzada de etiquetas en JFreeChart (redondeo compensado y ceros finales en leyenda) | **Could Have** | 2 | 1 | Backlog | Mejora estética detectada en QA (`4.3.3`); no afecta al cálculo real en `BigDecimal`. |
-| **RF-11** | Pasarelas de pago bancarias / integración con Bizum | **Won't Have** | 1 | 5 | Fuera de alcance | Se descarta por coste, plazo y complejidad legal y bancaria, para no desbordar el alcance del MVP. |
-| **RF-12** | Soporte multimoneda con APIs externas de cambio en tiempo real | **Won't Have** | 1 | 4 | Fuera de alcance | PayClear está pensado para funcionar 100 % en local y sin conexión; añadir APIs externas va contra ese enfoque. |
+| :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| **RF-01** | Acceso local con PIN/contraseña en bóveda segura (`flutter_secure_storage`) | **Must Have** | 5 | 2 | Sprint 4 | Protege las cuentas del dispositivo sin exigir correo ni cuentas remotas. |
+| **RF-02** | Creación, edición, listado y cierre de grupos en SQLite 3 | **Must Have** | 5 | 2 | Sprint 1–4 | Sin grupos no se pueden organizar ni separar los gastos de cada viaje o piso. |
+| **RF-03** | Gestión de participantes por alias único con borrado lógico (`activo = 0`) | **Must Have** | 5 | 2 | Sprint 1–4 | Imprescindible para repartir gastos conservando el histórico si alguien se da de baja. |
+| **RF-04** | Registro de gastos a partes iguales en céntimos enteros (`INTEGER`) | **Must Have** | 5 | 3 | Sprint 1–4 | Es el núcleo de la app; evita errores de redondeo de coma flotante. |
+| **RF-05** | Reparto manual de gastos con importes personalizados por persona | **Should Have** | 4 | 2 | Sprint 4 | Alto valor para tickets desiguales, aunque el reparto igual ya cubre el uso básico. |
+| **RF-06** | Consulta de balances con color/etiqueta y filtros por persona, categoría o estado | **Must Have** | 5 | 2 | Sprint 2–4 | Permite saber al instante quién es acreedor o deudor y revisar el historial. |
+| **RF-07** | Edición y borrado de gastos con confirmación y recálculo transaccional | **Must Have** | 5 | 2 | Sprint 2–4 | Necesario para corregir errores sin descuadrar los saldos en SQLite. |
+| **RF-08** | Plan simplificado de pagos mediante algoritmo voraz (máx. `n - 1` transferencias) | **Should Have** | 4 | 3 | Sprint 3–4 | Ahorra pagos cruzados innecesarios y aporta el valor diferencial de PayClear. |
+| **RF-09** | Marcar deudas o gastos como *Saldado* y poder revertir a *Pendiente* | **Must Have** | 4 | 2 | Sprint 2–4 | Fundamental para llevar el control real de qué deudas ya se han pagado. |
+| **RF-10** | Exportación e importación de backups `.json` UTF-8 validados (sin PIN) | **Should Have** | 4 | 2 | Sprint 4 | Permite mover datos entre Android y Windows y recuperar información en local. |
+| **RF-11** | Pasarelas de pago bancarias / integración con Bizum | **Won't Have** | 1 | 5 | Fuera de alcance | Se descarta por coste, plazo y complejidad legal y bancaria, para acotar el MVP. |
+| **RF-12** | Soporte multimoneda con APIs externas de cambio en tiempo real | **Won't Have** | 1 | 4 | Fuera de alcance | PayClear es 100 % offline; depender de APIs externas va contra ese enfoque. |
+
+### Resumen de distribución
+
+- **Must Have:** 7 RF (`RF-01`, `RF-02`, `RF-03`, `RF-04`, `RF-06`, `RF-07`, `RF-09`) — 58 %
+- **Should Have:** 3 RF (`RF-05`, `RF-08`, `RF-10`) — 25 %
+- **Could Have:** 0 RF — 0 %
+- **Won't Have:** 2 RF (`RF-11`, `RF-12`) — 17 %
 
 ## 4.3.2. Diagrama de Casos de Uso UML
 
