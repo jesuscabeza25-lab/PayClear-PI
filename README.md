@@ -31,9 +31,9 @@
 
 **Código**
 
-* Aplicación: [PayClear/](PayClear/)
-* Componentes: [PayClearComponentes/](PayClearComponentes/)
-*  UI : [PayClearUI](PayClearUI/)
+* Aplicación: [PayClear](Java/PayClear/)
+* Componentes: [PayClearComponentes](Java/PayClearComponentes/)
+*  UI : [PayClearUI](Java/PayClearUI/)
 
 ---
 
